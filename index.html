@@ -820,7 +820,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v1-phase9",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v1-tour",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -1839,7 +1839,7 @@ function viewSettings(){
   <section class="panel"><div class="field"><label for="st-n">What should Truzt call you?</label><input type="text" id="st-n" value="${esc(s.name||"")}"></div><button class="btn primary" id="st-save">Save name</button></section>
   <section class="panel"><h3 style="margin-bottom:8px">Your data</h3><div class="statusbar"><span class="dot ${Store.mode!=="device"?"ok":""}"></span>${where}</div>
    <p class="small muted" style="margin:12px 0">A backup is your whole walk in one block of text. Keep a copy somewhere safe (email it to yourself, or save it in your GitHub folder).</p>
-   <div class="actions"><button class="btn" data-x="dlbackup">Download backup file</button><button class="btn" id="st-exp">Copy backup</button><button class="btn" id="st-imp">Restore from backup</button></div></section>
+   <div class="actions"><button class="btn" data-x="tour">Show welcome tour</button><button class="btn" data-x="dlbackup">Download backup file</button><button class="btn" id="st-exp">Copy backup</button><button class="btn" id="st-imp">Restore from backup</button></div></section>
   <p class="small muted" style="text-align:center">Truzt · Remember. Grow. Walk.<br>Scripture quotations from the King James Version (public domain).</p>`;
 }
 
@@ -2137,6 +2137,26 @@ document.addEventListener("click",e=>{
   }
 });
 
+/* ===== Welcome tour ===== */
+const TOUR=[
+ {i:"book",t:"Welcome to Truzt",d:"A quiet place to remember what God is doing, grow in His Word, and keep walking. This quick tour takes under a minute."},
+ {i:"sun",t:"Start each day in the Word",d:"Home gives you Scripture for today. Save it, reflect on it, or tap “Hide in my heart” to memorize it with practice."},
+ {i:"flame",t:"Bring it all to God",d:"Add prayer requests, mark them answered, and raise altars: moments you never want to forget about God's faithfulness."},
+ {i:"compass",t:"See how you are growing",d:"My Walk tracks your habits and the weekly rhythm. The Vision and Stewardship pages keep your goals in front of you."},
+ {i:"heart",t:"Tell us what you think",d:"Tap the Feedback button anytime. Your entries are private to your account, and your feedback shapes what we build next."}
+];
+function tourSheet(n){
+  n=n||0;const st=TOUR[n],last=n===TOUR.length-1;
+  openSheet("Welcome",`<div style="text-align:center;padding:6px 4px 2px"><div class="ph" style="justify-content:center;margin-bottom:14px"><span class="ic" style="width:64px;height:64px;border-radius:20px">${pic(st.i)}</span></div>
+    <h3 class="serif" style="font-size:1.35rem;margin:0 0 8px">${esc(st.t)}</h3><p class="muted" style="line-height:1.55;margin:0 0 18px">${esc(st.d)}</p>
+    <div style="display:flex;gap:8px;justify-content:center;margin-bottom:16px">${TOUR.map((_,k)=>`<span style="width:${k===n?22:8}px;height:8px;border-radius:8px;background:${k===n?"var(--gold)":"rgba(255,255,255,.22)"};transition:width .2s"></span>`).join("")}</div>
+    <button class="btn primary block" id="tour-n">${last?"Start walking":"Next"}</button>${last?"":`<button class="btn block" id="tour-s" style="margin-top:8px">Skip tour</button>`}</div>`,()=>{
+    $("#tour-n").onclick=()=>{if(last){tourDone();closeSheet()}else tourSheet(n+1)};
+    const sk=$("#tour-s");if(sk)sk.onclick=()=>{tourDone();closeSheet()}});
+}
+function tourDone(){Store.put("settings",{...settings(),toured:true})}
+X.tour=()=>tourSheet(0);
+
 /* ================= Boot ================= */
 Store.loadLocal();applySkin();
 if(skin()==="quest")$("#splashArt").innerHTML=`<svg viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice">${questScene(400,800,true)}</svg>`;
@@ -2146,7 +2166,9 @@ else{$("#splash").classList.add("photo");$("#splashArt").innerHTML=`<img class="
 render();
 const sp=$("#splash"), hide=()=>{sp.style.opacity=0;setTimeout(()=>sp.remove(),800)};
 sp.addEventListener("click",hide);setTimeout(hide,matchMedia("(prefers-reduced-motion:reduce)").matches?400:1800);
-Store.connect().then(()=>{applySkin();if(!sheetEl)render();setTimeout(morningPopup,1200)});
+Store.connect().then(()=>{applySkin();if(!sheetEl)render();
+  const fresh=!settings().toured&&!Store.all("verses").length&&!Store.all("prayers").length&&!Store.all("altars").length;
+  if(fresh&&!sheetEl)setTimeout(()=>tourSheet(0),1300);else{if(!settings().toured)tourDone();setTimeout(morningPopup,1200)}});
 setTimeout(loadKJV,300);
 /* installed app (GitHub version): offline support. Claude pages don't allow this, so it is skipped there. */
 if("serviceWorker" in navigator&&location.protocol==="https:"&&!/claude|anthropic/.test(location.hostname))navigator.serviceWorker.register("sw.js").catch(()=>{});
