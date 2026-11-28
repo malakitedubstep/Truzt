@@ -191,7 +191,7 @@ mark{background:rgba(210,173,98,.35);color:inherit;border-radius:3px}
 
 
 /* ===== Emerald Dawn polish: malachite stone, painted scenery, glowing glass panels ===== */
-:root:not([data-skin=quest]) body{background:linear-gradient(180deg,rgba(3,8,5,.62),rgba(3,8,5,.78) 40%,rgba(3,8,5,.88)),url(images/malachite.jpg) center top/cover fixed,#040906}
+:root:not([data-skin=quest]) body{background:linear-gradient(180deg,rgba(3,8,5,.22),rgba(3,8,5,.38) 45%,rgba(3,8,5,.55)),url(images/malachite.jpg) center top/cover fixed,#040906}
 :root:not([data-skin=quest]){--line:rgba(96,206,146,.24);--line2:rgba(222,184,104,.45);--gold:#e2bd6e;--muted:#a9bcae}
 .brand{font-family:Cinzel,var(--serif);font-weight:700;font-size:24px;letter-spacing:.14em;text-transform:uppercase;
   background:linear-gradient(180deg,#fff4cf 0%,#e6c274 45%,#a77a2c 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 1px 6px rgba(230,190,100,.25))}
@@ -300,7 +300,7 @@ mark.note-end::after{content:"";display:inline-block;width:9px;height:9px;margin
 
 /* ===== Theme 3: Kingdom Gold — banners, gold-framed malachite plates, coins and gems, parchment greeting ===== */
 :root[data-skin=kingdom]{--display:Cinzel,"Cormorant Garamond",Georgia,serif;--gold:#ecc66f;--gold2:#b8862f;--lime:#9ee07a}
-:root[data-skin=kingdom] body{background:linear-gradient(180deg,rgba(2,7,4,.7),rgba(2,7,4,.82) 45%,rgba(2,7,4,.9)),url(images/malachite-2.jpg) center top/cover fixed,#030805}
+:root[data-skin=kingdom] body{background:linear-gradient(180deg,rgba(2,7,4,.3),rgba(2,7,4,.45) 45%,rgba(2,7,4,.6)),url(images/malachite-2.jpg) center top/cover fixed,#030805}
 :root[data-skin=kingdom] h1,:root[data-skin=kingdom] h2,:root[data-skin=kingdom] h3{background:linear-gradient(180deg,#fff2c4,#e9c472 55%,#b8862f);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:.02em}
 :root[data-skin=kingdom] h1{font-size:clamp(28px,7.6vw,38px)}:root[data-skin=kingdom] h2{font-size:21px}:root[data-skin=kingdom] h3{font-size:18px}
 :root[data-skin=kingdom] .panel{border:16px solid transparent;border-image:url(images/deco/frame.jpg) 42 / 16px stretch;border-radius:0;background-clip:padding-box;
@@ -491,9 +491,10 @@ mark.note-end::after{content:"";display:inline-block;width:9px;height:9px;margin
   :root[data-skin=quest] .tabs{top:0;bottom:0;right:auto;left:max(12px,calc(50vw - 600px));width:108px;padding:84px 0 16px;background:none;align-items:flex-start}
   :root[data-skin=quest] .tabs .in{grid-template-columns:1fr;gap:6px;padding:8px;border-radius:12px}
   :root[data-skin=quest] .tab{min-height:74px;font-size:13px}
-  :root[data-skin=quest] .home{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:start}
+  :root[data-skin=quest] .home{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:start;grid-auto-flow:row dense}
   :root[data-skin=quest] .home>.panel{margin:0}
   :root[data-skin=quest] .home>.hero,:root[data-skin=quest] .home>.shortcuts{grid-column:1/-1}
+  :root[data-skin=quest] .home>.hero{order:-2}:root[data-skin=quest] .home>.shortcuts{order:-1}
   :root[data-skin=quest] .home>.hero{height:380px;margin:0 0 4px;border-radius:16px;box-shadow:0 0 0 3px #070502,0 0 0 4px rgba(214,175,92,.4)}
   :root[data-skin=quest] .home>.shortcuts{grid-template-columns:repeat(6,minmax(0,1fr))}
   :root[data-skin=quest] main>:not(.home){max-width:760px;margin-inline:auto}
