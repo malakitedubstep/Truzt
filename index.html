@@ -865,11 +865,27 @@ async function supabaseAdapter(cfg){
 }
 const uemail=n=>n.toLowerCase()+"@truzt.app";
 function signInSheet(sb){
-  let mode="in",how="q",qs=null;
+  let mode="in",how="q",qs=null,helpSent=false;
   const o=document.createElement("div");o.id="auth";document.body.append(o);
   const draw=()=>{
-    o.innerHTML=`<div class="authcard"><img class="authlogo" src="images/logo.jpg" alt="Truzt"><h2>${mode==="in"?"Welcome back":mode==="reset"?"Reset your password":"Create your login"}</h2>
-    <p class="muted" style="margin-bottom:14px">${mode==="in"?"Sign in to your walk.":mode==="reset"?(how==="q"?"Answer your security questions, then choose a new password.":"Enter the recovery code you saved, then choose a new password."):"Pick a username and password. No email needed."}</p>
+    if(mode==="help"){
+      o.innerHTML=`<div class="authcard"><img class="authlogo" src="images/logo.jpg" alt="Truzt"><h2>Ask for help</h2>
+      <p class="muted" style="margin-bottom:14px">Send a note to the person who runs Truzt. They'll reach out and help you get back in. Your entries are safe in the meantime.</p>
+      ${helpSent?`<div class="howtip" style="margin-bottom:12px">Your request was sent. The app owner will contact you the way you gave. Nothing in your account has changed.</div>`:`<div class="field"><label for="au-u">Your username</label><input id="au-u" autocapitalize="off" autocomplete="username" autocorrect="off" spellcheck="false"></div>
+      <div class="field"><label for="au-ct">How can they reach you?</label><input id="au-ct" placeholder="Phone number, or your name if they know you"></div>
+      <div class="field"><label for="au-nt">Anything else (optional)</label><textarea id="au-nt" rows="3" placeholder="e.g. I forgot my password and my answers"></textarea></div>
+      <button class="btn primary block" id="au-hs">Send request</button>`}
+      <p class="small" id="au-msg" role="alert" style="margin:10px 0;color:#ffb3ae;min-height:18px"></p><button class="linkbtn" id="au-back">Back to sign in</button></div>`;
+      $("#au-back").onclick=()=>{mode="in";helpSent=false;draw()};
+      const hs=$("#au-hs");if(hs)hs.onclick=async()=>{const u=$("#au-u").value.trim().toLowerCase(),c=$("#au-ct").value.trim(),m=t=>{$("#au-msg").textContent=t};
+        if(u.length<2)return m("Enter your username.");if(c.length<3)return m("Add a way to reach you.");
+        hs.disabled=true;hs.textContent="Sending…";
+        try{const {data,error}=await sb.rpc("request_help",{p_username:u,p_contact:c,p_note:$("#au-nt").value});if(error)throw error;
+          if(!data){hs.disabled=false;hs.textContent="Send request";return m("You've already sent a few requests today. The owner will be in touch.")}
+          helpSent=true;draw()}catch(e){hs.disabled=false;hs.textContent="Send request";m("Couldn't send just now. Check your connection, or contact the person who invited you.")}};
+      return}
+    o.innerHTML=`<div class="authcard"><img class="authlogo" src="images/logo.jpg" alt="Truzt"><h2>${mode==="in"?"Welcome back":mode==="reset"?"Reset your password":mode==="help"?"Ask for help":"Create your login"}</h2>
+    <p class="muted" style="margin-bottom:14px">${mode==="help"?"Send a note to the person who runs Truzt. They'll reach out and help you get back in. Your entries are safe in the meantime.":mode==="in"?"Sign in to your walk.":mode==="reset"?(how==="q"?"Answer your security questions, then choose a new password.":"Enter the recovery code you saved, then choose a new password."):"Pick a username and password. No email needed."}</p>
     ${mode==="reset"?`<div class="segs" style="margin-bottom:12px"><button class="seg ${how==="q"?"on":""}" id="au-hq" type="button">Security questions</button><button class="seg ${how==="c"?"on":""}" id="au-hc" type="button">Recovery code</button></div>`:""}
     <div class="field"><label for="au-u">Username</label><input id="au-u" autocapitalize="off" autocomplete="username" autocorrect="off" spellcheck="false" placeholder="letters, numbers, . _ -"></div>
     ${mode==="up"?`<div class="field"><label for="au-n">Your first name</label><input id="au-n" autocomplete="given-name" placeholder="Shown in your Home greeting"></div>`:""}
@@ -881,15 +897,17 @@ function signInSheet(sb){
     <p class="small" id="au-msg" role="alert" style="margin:10px 0;color:#ffb3ae;min-height:18px"></p>
     <button class="linkbtn" id="au-sw">${mode==="in"?"New here? Create an account":"Already have an account? Sign in"}</button>
     ${mode==="in"?`<button class="linkbtn" id="au-fg" style="margin-top:6px">Forgot password?</button>`:""}
+    ${mode==="reset"?`<button class="linkbtn" id="au-help" style="margin-top:6px">Can't remember? Ask the app owner for help</button>`:""}
     ${mode==="up"?`<p class="small muted" style="margin-top:12px">After you sign in, you'll get a recovery code. Save it: it's how you get back in if you forget your password.</p>`:""}</div>`;
     if($("#au-fg"))$("#au-fg").onclick=()=>{mode="reset";draw()};
+    if($("#au-help"))$("#au-help").onclick=()=>{mode="help";draw()};
     const keepU=()=>{const x=$("#au-u");return x?x.value:""};
     if($("#au-hq"))$("#au-hq").onclick=()=>{const u=keepU();how="q";draw();$("#au-u").value=u};
     if($("#au-hc"))$("#au-hc").onclick=()=>{const u=keepU();how="c";draw();$("#au-u").value=u};
     if($("#au-lq"))$("#au-lq").onclick=async()=>{const u=keepU().trim().toLowerCase();if(!u)return msg("Enter your username first.");
       const b=$("#au-lq");b.disabled=true;b.textContent="One moment…";
       try{const {data,error}=await sb.rpc("get_security_questions",{p_username:u});if(error)throw error;
-        if(!data||!data.length){b.disabled=false;b.textContent="Show my questions";return msg("No security questions are set up for that username. Try a recovery code, or ask the app owner for help.")}
+        if(!data||!data.length){b.disabled=false;b.textContent="Show my questions";return msg("No security questions are set up for that username. Try a recovery code, or tap “Ask the app owner for help” below.")}
         qs=data;draw();$("#au-u").value=u;msg("")}catch(e){b.disabled=false;b.textContent="Show my questions";msg("Couldn't load your questions. Check your connection.")}};
     const msg=t=>{$("#au-msg").textContent=t};
     $("#au-sw").onclick=()=>{mode=mode==="in"?"up":"in";qs=null;draw()};
@@ -971,7 +989,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v6.0-secq",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v6.1-help",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -2431,14 +2449,28 @@ function recoveryHub(){
    <button class="btn block" id="rh-l" style="margin-top:14px">Later</button>`,s=>{
     s.querySelector("#rh-q").onclick=secQSheet;s.querySelector("#rh-c").onclick=()=>recoverySheet(false);
     s.querySelector("#rh-l").onclick=()=>{try{localStorage.setItem("truzt-rec-snooze",String(Date.now()))}catch(e){}closeSheet()}})}
+let isAdmin=false,helpN=0;
+async function adminCheck(){try{const {data}=await Store.sb.rpc("is_admin");isAdmin=!!data;if(!isAdmin)return;const r=await Store.sb.rpc("admin_help_list");helpN=(r.data||[]).length;if(helpN){toast(`${helpN} ${helpN===1?"person needs":"people need"} help signing in. See Settings.`)}if(route==="settings"&&!sheetEl)render()}catch(e){}}
+const tmpPw=()=>{const w=["grace","faith","hope","light","peace","psalm","shepherd","mercy","cross","lamb","vine","rock"],a=new Uint32Array(3);crypto.getRandomValues(a);return `${w[a[0]%w.length]}-${w[a[1]%w.length]}-${1000+a[2]%9000}`};
+async function helpSheet(){
+  let rows=[];try{const {data,error}=await Store.sb.rpc("admin_help_list");if(error)throw error;rows=data||[]}catch(e){return toast("Couldn't load help requests.")}
+  helpN=rows.length;
+  openSheet("Help requests",rows.length?`<p class="small muted" style="margin:0 0 12px;line-height:1.5">People who couldn't sign in. Contact them first to make sure it's really them, then set a temporary password and send it to them yourself. They can change it in Settings.</p>
+   <div class="list">${rows.map(r=>`<div class="row" style="display:block"><div class="t">${esc(r.username)} ${r.has_account?"":`<span class="chip">no such account</span>`}</div><div class="s">Reach them: ${esc(r.contact||"")}</div>${r.note?`<div class="small" style="margin-top:4px;white-space:pre-wrap">${esc(r.note)}</div>`:""}<div class="small muted" style="margin-top:4px">${fmt(String(r.created_at).slice(0,10))}</div>
+   <div id="hr-${r.id}"></div><div class="two" style="margin-top:8px">${r.has_account?`<button class="btn gold" data-hset="${r.id}">Set temporary password</button>`:""}<button class="btn" data-hdis="${r.id}">Dismiss</button></div></div>`).join("")}</div>`:`<div class="empty">No one is waiting for help.</div>`,s=>{
+    s.querySelectorAll("[data-hset]").forEach(b=>b.onclick=async()=>{const id=b.dataset.hset,pw=tmpPw();
+      if(!await confirmBox("Set a new temporary password for this account? Their old password stops working and they're signed out everywhere.","Set password"))return helpSheet();
+      try{const {data,error}=await Store.sb.rpc("admin_set_password",{p_id:id,p_new:pw});if(error||!data)throw 0;helpN=Math.max(0,helpN-1);
+        openSheet("Temporary password",`<p style="line-height:1.55;margin:0 0 12px">Send this to them by text or in person. Ask them to change it in Settings after signing in.</p><div class="howtip" style="text-align:center;font:600 22px/1.3 var(--sans);color:var(--gold);letter-spacing:.03em">${pw}</div><button class="btn gold block" id="tp-c" style="margin-top:10px">Copy</button><button class="btn block" id="tp-b" style="margin-top:8px">Back to requests</button>`,t=>{
+          t.querySelector("#tp-c").onclick=async()=>{try{await navigator.clipboard.writeText(pw);toast("Copied")}catch(e){toast("Copying isn't allowed here")}};t.querySelector("#tp-b").onclick=helpSheet})}
+      catch(e){toast("Couldn't set the password.")}});
+    s.querySelectorAll("[data-hdis]").forEach(b=>b.onclick=async()=>{try{await Store.sb.rpc("admin_dismiss_help",{p_id:b.dataset.hdis});helpSheet()}catch(e){toast("Couldn't dismiss.")}})})}
 let recHas=null;
 async function recCheck(n){
   if(!(Store.mode==="supabase"&&Store.sb))return;
   try{if(recHas===null){const [a,b]=await Promise.all([Store.sb.rpc("has_recovery"),Store.sb.rpc("has_security_questions")]);if(a.error)return;recQ=!!(b&&b.data);recHas=!!a.data||recQ}
-    const sn=+(localStorage.getItem("truzt-rec-snooze")||0);
-    if(recHas||Date.now()-sn<2*864e5)return;
-    if(sheetEl){if((n||0)<12)setTimeout(()=>recCheck((n||0)+1),6000);return}
-    recoveryHub()}catch(e){}}
+    if(!sheetEl&&route==="settings")render();
+    adminCheck()}catch(e){}}
 function deleteAccountSheet(){
   openSheet("Delete my account",`<p style="line-height:1.55;margin:0 0 10px">This permanently deletes your login and everything in Truzt: your notes, prayers, studies, posts, messages and profile. It can't be undone.</p><p class="small muted" style="margin:0 0 12px">Tip: tap “Download backup file” in Settings first if you want a copy.</p>
    <div class="field"><label for="da-t">Type DELETE to confirm</label><input id="da-t" autocapitalize="characters" autocomplete="off"></div><button class="btn danger block" id="da-go" disabled>Delete everything</button>`,s=>{
@@ -2449,7 +2481,8 @@ function deleteAccountSheet(){
       catch(e){g.disabled=false;g.textContent="Delete everything";toast("Couldn't delete. Check your connection and try again.")}}})}
 function accountBlock(){
   if(Store.mode==="supabase"&&Store.account)return `<p class="muted" style="margin-bottom:12px">Signed in as <b style="color:var(--ink)">${esc(Store.account.username)}</b>. Your entries are private to your account.</p><div class="two"><button class="btn" id="st-pw">Change password</button><button class="btn" id="st-out">Sign out</button></div>
-   <div class="label" style="margin:16px 0 6px">Account recovery</div><p class="small muted" style="margin:0 0 8px;line-height:1.5">${recHas===false?"Nothing set up yet. Without one of these, a forgotten password can't be reset.":"Either of these lets you reset a forgotten password yourself."}</p><div class="two"><button class="btn gold" id="st-sq">${recQ?"Change questions":"Security questions"}</button><button class="btn" id="st-rec">Recovery code</button></div>
+   ${isAdmin?`<div class="label" style="margin:16px 0 6px">App owner</div><button class="btn ${helpN?"gold":""} block" id="st-help">Help requests${helpN?` · ${helpN}`:""}</button>`:""}
+   <div class="label" style="margin:16px 0 6px">Account recovery (optional)</div><p class="small muted" style="margin:0 0 8px;line-height:1.5">Set these up so you can reset a forgotten password yourself. If you ever get stuck, the sign-in screen also lets you ask the app owner for help.</p><div class="two"><button class="btn gold" id="st-sq">${recQ?"Change questions":"Security questions"}</button><button class="btn" id="st-rec">Recovery code</button></div>
    <button class="btn danger block" id="st-del" style="margin-top:14px">Delete my account</button>`;
   if(Store.mode==="claude")return `<p class="muted">Signed in with your Claude account. Your entries are private: anyone else who opens this page gets their own empty Truzt, and can't see yours.</p><p class="small muted" style="margin-top:10px">To give a friend their own login here, share this artifact with them with edit access (they need a Claude account). For separate logins by email, use the free GitHub + Supabase version (see the README).</p>`;
   return `<p class="muted">Not signed in. Entries are saved on this device only.</p>`;
@@ -3074,6 +3107,7 @@ function render(){
     if($("#st-pw"))$("#st-pw").onclick=()=>openSheet("Change password",`<div class="field"><label for="cp1">New password</label><input id="cp1" type="password" autocomplete="new-password"></div><div class="field"><label for="cp2">Confirm new password</label><input id="cp2" type="password" autocomplete="new-password"></div><p class="small" id="cp-m" style="color:#ffb3ae;min-height:18px;margin-bottom:8px"></p><button class="btn primary block" id="cp-go">Save new password</button>`,()=>{$("#cp-go").onclick=async()=>{const a=$("#cp1").value;if(a.length<6){$("#cp-m").textContent="At least 6 characters.";return}if(a!==$("#cp2").value){$("#cp-m").textContent="The two passwords don't match.";return}try{await Store.account.changePassword(a);closeSheet();toast("Password changed")}catch(e){$("#cp-m").textContent=String(e.message||e)}}});
     if($("#st-rec"))$("#st-rec").onclick=()=>recoverySheet(false);
     if($("#st-sq"))$("#st-sq").onclick=secQSheet;
+    if($("#st-help"))$("#st-help").onclick=helpSheet;
     if($("#st-del"))$("#st-del").onclick=deleteAccountSheet;
     if($("#st-out"))$("#st-out").onclick=async()=>{if(await confirmBox("Sign out of Truzt on this device?","Sign out"))Store.account.signOut()};
     $("#st-save").onclick=()=>{Store.put("settings",{...settings(),name:$("#st-n").value.trim()});toast("Saved")};
@@ -3132,7 +3166,7 @@ const TOUR=[
  {i:"archive",t:"Keep what you learn",d:"After Sunday or Wednesday service, tap Save Sermon on Home. The Archive keeps sermons, notes and files, and you can take a photo of paperwork with your camera."},
  {i:"people",t:"Pray with others",d:"In Community, share a prayer request (or post it anonymously), tap Lift up to pray, and tap Encourage to leave a kind word. Add friends and send messages. Tap My profile to add a photo and your church. The bell tells you when someone lifts up or encourages your request."},
  {i:"heart",t:"See how you are growing",d:"My Walk tracks your daily check-in and weekly rhythm. The Vision keeps your goals in front of you, Stewardship tracks giving, and Fellowship holds the people you are praying for."},
- {i:"gear",t:"Protect your account",d:"Truzt doesn't use email, so in Settings set up security questions or a recovery code. If you ever forget your password, tap “Forgot password?” to reset it yourself. Settings also has a dark or light look, an optional app lock, and Send feedback lives in More."}
+ {i:"gear",t:"Make it yours",d:"Settings has a dark or light look and an optional app lock. You can also add security questions there, so a forgotten password is easy to reset. If you're ever stuck, the sign-in screen lets you ask the app owner for help. Send feedback anytime from More."}
 ];
 function tourSheet(n){
   n=n||0;const st=TOUR[n],last=n===TOUR.length-1;
