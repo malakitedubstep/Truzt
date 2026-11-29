@@ -707,6 +707,8 @@ body{font-family:var(--sans);letter-spacing:0}
 .rvt{flex:1;text-align:left;background:none;border:0;color:var(--ink);padding:0;cursor:pointer}.rvt b{display:block;color:var(--gold);font:600 13px var(--sans);margin-bottom:3px}.rvt .serif{font-size:16px;line-height:1.5}
 
 .vrng{display:flex;align-items:center;gap:10px;margin:-4px 0 12px}.vrng select{width:auto;padding:8px 12px;font-size:15px}
+
+.row.arcin{display:flex;align-items:center;gap:12px;margin:0 0 10px;padding:10px 14px}.row.arcin>svg.i{color:var(--gold)}
 </style>
 </head>
 <body>
@@ -1010,7 +1012,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v6.6-range",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v6.7-arcbook",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -1264,7 +1266,7 @@ const TOTAL_CH=BOOKS.reduce((a,b)=>a+b[1],0);
 const KJV_URL=(window.TRUZT_CONFIG&&window.TRUZT_CONFIG.kjvUrl)||"https://unpkg.com/es-kjv@1.0.2/json/verses-1769.js";
 const KJV={state:"idle",ch:{}};
 const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,"");
-const ALIAS={psalm:"Psalms",songofsongs:"Song of Solomon",song:"Song of Solomon",canticles:"Song of Solomon",revelations:"Revelation",revelationofjohn:"Revelation"};
+const ALIAS={mk:"Mark",mrk:"Mark",mt:"Matthew",matt:"Matthew",lk:"Luke",jn:"John",jhn:"John",ps:"Psalms",psa:"Psalms",pss:"Psalms",prv:"Proverbs",jas:"James",phil:"Philippians",php:"Philippians",phm:"Philemon",jud:"Jude",jdg:"Judges",psalm:"Psalms",songofsongs:"Song of Solomon",song:"Song of Solomon",canticles:"Song of Solomon",revelations:"Revelation",revelationofjohn:"Revelation"};
 const BKN=Object.fromEntries(BOOKS.map(([b])=>[norm(b),b]));
 function findBook(q){const n=norm(q);if(!n)return null;return BKN[n]||ALIAS[n]||(n.length>=2&&(BOOKS.find(([b])=>norm(b).startsWith(n))||[])[0])||null}
 function parseRef(str){const m=/^\s*((?:[1-3]\s*)?[A-Za-z][A-Za-z .]*?)\s*(\d+)?(?:\s*:\s*(\d+)(?:\s*[-–—]\s*(\d+))?)?\s*$/.exec(str||"");if(!m)return null;const book=findBook(m[1]);if(!book)return null;
@@ -1366,6 +1368,7 @@ function viewReader(){
   ${(()=>{const h=(r.hist||[]).find((x,i)=>i>0&&!(x.book===r.book&&x.ch===r.ch));return `<div class="ctl hist-row">${h?`<button class="btn" data-act="histBack">${ic("back")}Back to ${esc(histLabel(h))}</button>`:""}<span class="sp"></span><button class="btn ghost" data-act="hist"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Recent</button></div>`})()}
   <div class="ctl hist-row"><button class="btn ${r.strongs?"on":""}" data-act="strongs" aria-pressed="${!!r.strongs}">${ic("book")}Strong's</button><span class="sp"></span>${r.strongs?`<button class="btn ghost" data-act="sLookup">Look up</button>`:""}</div>
   ${r.strongs?`<p class="small muted" style="margin:-2px 0 10px">${SB["_e"+r.book]?"Couldn't load Strong's for this book. Check your connection and switch it off and on.":SB[r.book]?"Tap any underlined word to see the original Greek or Hebrew.":"Opening Strong's…"}</p>`:""}
+  ${(()=>{const q={book:r.book,ch:r.ch,hasCh:true},L=Store.all("archive").filter(a=>arcRefs(a).some(p=>refHit(p,q)));return L.length?`<button class="row arcin" data-arcch="${esc(r.book)}|${r.ch}">${ic("archive")}<div class="main"><div class="t">${L.length===1?esc(L[0].title):`${L.length} items in your Archive`}</div><div class="s">${L.length===1?"In your Archive · ":""}mentions ${esc(r.book)} ${r.ch}</div></div>${ic("chev")}</button>`:""})()}
   <article class="reader rb-${r.bg||"dark"} rf-${r.font||"classic"}" style="--fs:${r.size}px">
     <h2 style="text-align:center;font-size:34px">${esc(r.book)} ${r.ch}</h2>
     <p class="small" style="text-align:center;color:var(--gold);margin:4px 0 18px">${rd?`Read ${fmt(rd)}`:"King James Version"}</p>
@@ -2069,6 +2072,7 @@ document.addEventListener("click",async e=>{
   if(b=t.closest("[data-sg]")){const vv=b.closest("[data-vs]"),rs=readerState();strongSheet(b.dataset.sg,b.textContent,vv?`${rs.book} ${rs.ch}:${vv.dataset.vs}`:null);return}
   if(b=t.closest("[data-ws]")){wsSheet(b.dataset.ws);return}
   if(b=t.closest("[data-mopen]")){mSheet(b.dataset.mopen);return}
+  if(b=t.closest("[data-arcch]")){const [bk,c]=b.dataset.arcch.split("|"),q={book:bk,ch:+c,hasCh:true},L=Store.all("archive").filter(a=>arcRefs(a).some(p=>refHit(p,q)));if(L.length===1){archiveSheet(L[0].id);return}arcQ=`${bk} ${c}`;arcB="";arcT="All";go("archive");return}
   if(t.closest("[data-mnew]")){mEditSheet();return}
   if(b=t.closest("[data-mtab]")){mTab=b.dataset.mtab;render();return}
   if(b=t.closest("[data-topen]")){tSheet(b.dataset.topen);return}
@@ -2800,7 +2804,11 @@ X.gnew=()=>giftSheet();X.gopen=a=>giftSheet(a.dataset.id);
 X.ggoal=()=>openSheet("Monthly giving goal",`<div class="field"><label for="gg">Goal per month ($)</label><input type="text" inputmode="decimal" id="gg" value="${settings().giveGoal||""}"></div><button class="btn primary block" id="gg-s">Save</button>`,()=>{$("#gg-s").onclick=()=>{const n=parseFloat(String($("#gg").value).replace(/[^0-9.]/g,""))||0;Store.put("settings",{...settings(),giveGoal:n});closeSheet()}});
 
 /* ---- Phase 8: The Archive ---- */
-const ATYPES=["Sermon","Book","Article","PDF","Video","Map","Note","Other"];let arcQ="",arcT="All";
+const ATYPES=["Sermon","Book","Article","PDF","Video","Map","Note","Other"];let arcQ="",arcT="All",arcB="";
+const refSplit=t=>String(t||"").split(/;|,(?=\s*(?:[1-3]\s*)?[A-Za-z])/).map(x=>x.trim()).filter(Boolean);
+const arcRefs=a=>(a.refs||[]).flatMap(refSplit).map(x=>parseRef(x)).filter(p=>p&&p.book);
+function refHit(p,q){if(p.book!==q.book)return false;if(!q.hasCh)return true;if(p.hasCh&&p.ch!==q.ch)return false;if(!q.v||!p.v||!p.hasCh)return true;const a1=p.v,a2=p.v2||p.v,b1=q.v,b2=q.v2||q.v;return a1<=b2&&b1<=a2}
+const refLabel=p=>`${p.book}${p.hasCh?" "+p.ch:""}${p.v?":"+p.v:""}${p.v&&p.v2?"-"+p.v2:""}`;
 const CH=150000,MAXF=3*1024*1024;
 async function saveChunks(aid,file){const url=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(file)});const n=Math.ceil(url.length/CH);for(let i=0;i<n;i++)Store.put("chunks",{id:`${aid}-${String(i).padStart(3,"0")}`,aid,i,n,data:url.slice(i*CH,(i+1)*CH)});return n}
 const chunksOf=aid=>Store.all("chunks").filter(c=>c.aid===aid).sort((a,b)=>a.i-b.i);
@@ -2862,7 +2870,7 @@ function archiveSheet(id,preset){
       document.querySelectorAll("#ar-sv [data-v]").forEach(b=>b.onclick=()=>{svc=b.dataset.v;document.querySelectorAll("#ar-sv [data-v]").forEach(x=>x.classList.toggle("on",x===b));sync()});$("#ar-d").onchange=sync}
     $("#ar-save").onclick=async()=>{const title=$("#ar-t").value.trim();if(!title){toast("Give it a title.");return}
       const b=$("#ar-save");b.disabled=true;b.textContent="Saving…";
-      const n={...(a||{id:uid(),createdAt:(quick&&$("#ar-d").value)||today()}),title,type:$("#ar-y").value,source:$("#ar-s").value.trim(),link:$("#ar-l").value.trim(),topics:$("#ar-tp").value.split(",").map(x=>x.trim()).filter(Boolean),refs:$("#ar-r").value.split(/[;]/).map(x=>x.trim()).filter(Boolean),notes:$("#ar-n").value.trim(),sourceNotes:$("#ar-sn").value.trim()};
+      const n={...(a||{id:uid(),createdAt:(quick&&$("#ar-d").value)||today()}),title,type:$("#ar-y").value,source:$("#ar-s").value.trim(),link:$("#ar-l").value.trim(),topics:$("#ar-tp").value.split(",").map(x=>x.trim()).filter(Boolean),refs:refSplit($("#ar-r").value).map(x=>{const p=parseRef(x);return p&&p.book?refLabel(p):x}),notes:$("#ar-n").value.trim(),sourceNotes:$("#ar-sn").value.trim()};
       try{if(pages.length){b.textContent="Building the PDF…";const bl=pagesToPdf(pages);if(bl.size>12*1024*1024)throw new Error("big");pending=new File([bl],(title.replace(/[\\/:*?"<>|]+/g,"").slice(0,60)||"Pages")+".pdf",{type:"application/pdf"});n.pages=pages.length}
         if(pending){dropChunks(n.id);const cnt=await saveChunks(n.id,pending);n.file={name:pending.name,type:pending.type,size:pending.size,n:cnt};n.text="";
           try{if(/pdf$/i.test(pending.type)||/\.pdf$/i.test(pending.name))n.text=String(await pdfToText(pending)).slice(0,200000);else if(/^text\//.test(pending.type)||/\.(txt|md)$/i.test(pending.name))n.text=(await pending.text()).slice(0,200000)}catch(e){}}
@@ -2870,16 +2878,18 @@ function archiveSheet(id,preset){
     if($("#ar-del"))$("#ar-del").onclick=async()=>{if(await confirmBox(`Delete “${a.title}”?`)){dropChunks(a.id);Store.del("archive",a.id);closeSheet()}};
   });
 }
-const arcList=()=>{const q=arcQ.toLowerCase().trim();return Store.all("archive").filter(a=>(arcT==="All"||a.type===arcT)&&(!q||[a.title,a.source,(a.topics||[]).join(" "),(a.refs||[]).join(" "),a.notes,a.sourceNotes,a.text].join(" ").toLowerCase().includes(q))).sort((a,b)=>(b.createdAt||"").localeCompare(a.createdAt||""))};
-const arcRows=l=>l.length?`<div class="list">${l.map(a=>`<button class="row" data-x="aropen" data-id="${a.id}"><div class="main"><div class="ref" style="font-size:13px">${esc(a.type)}${a.source?" · "+esc(a.source):""}</div><div class="t">${esc(a.title)}</div>${(a.topics||[]).length?`<div class="s">${esc(a.topics.join(" · "))}</div>`:""}</div>${a.file?`<span class="chip gold">file</span>`:""}</button>`).join("")}</div>`:`<div class="empty">${arcQ||arcT!=="All"?"Nothing matches.":"Keep sermons, book notes, articles, maps and research here. Search covers titles, topics, your notes and the text inside PDFs."}</div>`;
+const arcList=()=>{const q=arcQ.toLowerCase().trim(),qr=/\d/.test(q)||findBook(q)&&q.length>2?parseRef(arcQ):null,bq=arcB?{book:arcB,hasCh:false}:null;return Store.all("archive").filter(a=>(arcT==="All"||a.type===arcT)&&(!bq||arcRefs(a).some(p=>refHit(p,bq)))&&(!q||(qr&&qr.book&&arcRefs(a).some(p=>refHit(p,qr)))||[a.title,a.source,(a.topics||[]).join(" "),(a.refs||[]).join(" "),a.notes,a.sourceNotes,a.text].join(" ").toLowerCase().includes(q))).sort((a,b)=>(b.createdAt||"").localeCompare(a.createdAt||""))};
+const arcRows=l=>l.length?`<div class="list">${l.map(a=>`<button class="row" data-x="aropen" data-id="${a.id}"><div class="main"><div class="ref" style="font-size:13px">${esc(a.type)}${a.source?" · "+esc(a.source):""}</div><div class="t">${esc(a.title)}</div>${(a.refs||[]).length?`<div class="s" style="color:var(--gold)">${esc(a.refs.join("; "))}</div>`:""}${(a.topics||[]).length?`<div class="s">${esc(a.topics.join(" · "))}</div>`:""}</div>${a.file?`<span class="chip gold">${a.pages?a.pages+" pages":"file"}</span>`:""}</button>`).join("")}</div>`:`<div class="empty">${arcQ||arcB||arcT!=="All"?"Nothing matches.":"Keep sermons, book notes, articles, maps and research here. Search covers titles, topics, your notes and the text inside PDFs."}</div>`;
 function viewArchive(){
   return band("arch","The Archive","“Study to shew thyself approved…”","","2 Timothy 2:15")+`
-  <div class="field"><input type="text" id="arcQ" placeholder="Search the Archive" value="${esc(arcQ)}" aria-label="Search the Archive"></div>
+  <div class="field"><input type="text" id="arcQ" placeholder="Search words, or a verse like Mark 5:36" value="${esc(arcQ)}" aria-label="Search the Archive"></div>
   <div class="segs" id="arcT">${["All",...ATYPES].map(t=>`<button class="seg ${t===arcT?"on":""}" data-t="${t}">${t}</button>`).join("")}</div>
+  ${(()=>{const c={};Store.all("archive").forEach(a=>new Set(arcRefs(a).map(p=>p.book)).forEach(b=>c[b]=(c[b]||0)+1));const bs=BOOKS.map(x=>x[0]).filter(b=>c[b]);
+    return bs.length?`<div class="label" style="margin:2px 0 6px">By book of the Bible</div><div class="segs sscroll" id="arcB"><button class="seg ${!arcB?"on":""}" data-b="" style="min-height:34px;font-size:13px">All books</button>${bs.map(b=>`<button class="seg ${arcB===b?"on":""}" data-b="${esc(b)}" style="min-height:34px;font-size:13px">${esc(b)} · ${c[b]}</button>`).join("")}</div>`:""})()}
   <div id="arcRes">${arcRows(arcList())}</div>
   <button class="btn primary block" data-x="arnew" style="margin-top:12px">${ic("plus")}Add to the Archive</button>`}
 X.arnew=()=>archiveSheet();X.aropen=a=>archiveSheet(a.dataset.id);
-AFTER.push(()=>{if(route!=="archive")return;const q=$("#arcQ");q.oninput=()=>{arcQ=q.value;$("#arcRes").innerHTML=arcRows(arcList())};document.querySelectorAll("#arcT [data-t]").forEach(b=>b.onclick=()=>{arcT=b.dataset.t;render()})});
+AFTER.push(()=>{if(route!=="archive")return;const q=$("#arcQ");q.oninput=()=>{arcQ=q.value;$("#arcRes").innerHTML=arcRows(arcList())};document.querySelectorAll("#arcT [data-t]").forEach(b=>b.onclick=()=>{arcT=b.dataset.t;render()});document.querySelectorAll("#arcB [data-b]").forEach(b=>b.onclick=()=>{arcB=b.dataset.b;render()})});
 
 /* ---- Phase 9: Fellowship ---- */
 let fTab="people";const SAL=["Praying","Shared the gospel","Saved"];
