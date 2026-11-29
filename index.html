@@ -665,6 +665,22 @@ body{font-family:var(--sans);letter-spacing:0}
 .slink,.schip{font:600 12px var(--sans);color:var(--gold);background:none;border:1px solid var(--line2);border-radius:99px;padding:2px 8px;cursor:pointer}
 .sfl{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .scred{margin-top:16px;font-size:11.5px;line-height:1.5;color:var(--muted);opacity:.85}
+
+.segs.sscroll{overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:none}.segs.sscroll::-webkit-scrollbar{display:none}.segs.sscroll .seg{flex:0 0 auto;white-space:nowrap}
+.chk{width:22px;height:22px;border-radius:7px;border:1.5px solid var(--line2);flex:0 0 22px;display:inline-block;position:relative}
+[aria-pressed=true]>.chk{background:var(--gold);border-color:var(--gold)}[aria-pressed=true]>.chk::after{content:"";position:absolute;left:6px;top:2px;width:6px;height:11px;border:solid #1b1608;border-width:0 2.2px 2.2px 0;transform:rotate(45deg)}
+.pickrow{display:flex;align-items:flex-start;gap:12px;text-align:left}.pickrow[disabled]{opacity:.55}.pickrow .chk{margin-top:2px}
+.chkbtn{background:none;border:0;padding:6px;margin:-6px 0 -6px -6px;cursor:pointer;color:inherit}
+.row.c2c{display:flex;align-items:center;gap:10px}.row.wsr{display:flex;align-items:flex-start;gap:8px}.row.wsr .main{flex:1;min-width:0}
+.wssum{font:500 17px/1.5 var(--serif);margin:4px 0 10px}.wssum b{color:var(--gold)}
+.wsb{display:grid;grid-template-columns:116px 1fr 34px;align-items:center;gap:10px;margin:6px 0;font-size:13px;color:var(--muted)}
+.wsb i{display:block;height:8px;border-radius:99px;background:linear-gradient(90deg,var(--gold) var(--w),rgba(255,255,255,.08) var(--w))}
+.wsb b{text-align:right;color:var(--ink);font-weight:600}
+.wsd{margin-top:10px}.wsd summary{cursor:pointer;color:var(--gold);font-size:14px;font-weight:600}
+.wsv{display:block;width:100%;text-align:left;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:8px 0;color:inherit;cursor:pointer}
+.wsv .label{display:block;margin-bottom:2px}.wsv b{display:block;color:var(--gold);font:600 14px var(--sans);margin-bottom:4px}.wsv .serif{font-size:16px;line-height:1.5}
+.howl{margin:0 0 12px;padding-left:20px;line-height:1.55}.howl li{margin:0 0 8px}
+.howtip{margin:12px 0;padding:12px 14px;border-radius:14px;border:1px solid var(--line2);background:rgba(198,172,112,.08);font-size:14px;line-height:1.5}
 </style>
 </head>
 <body>
@@ -795,7 +811,7 @@ function toast(msg){let t=$(".toast");if(!t){t=document.createElement("div");t.c
    1. Supabase (when window.TRUZT_CONFIG is set — your free GitHub Pages + Supabase setup)
    2. Claude artifact database (private to you, when hosted on Claude)
    3. This device's browser storage (fallback + offline cache) */
-const COLS=["reflections","prayers","altars","verses","saved","settings","reading","plans","notes","highlights","church","churchst","feedback","vision","walk","sundays","give","archive","chunks","people"];
+const COLS=["reflections","prayers","altars","verses","saved","settings","reading","plans","notes","highlights","church","churchst","feedback","vision","walk","sundays","give","archive","chunks","people","wstudies"];
 const LS="truzt-v1";
 /* Claude's database allows only letters, digits and _ - . ~ : @ + in ids (refs like "John 3:16" have spaces). */
 const safeId=id=>encodeURIComponent(String(id)).replace(/[!'()*]/g,c=>"%"+c.charCodeAt(0).toString(16).toUpperCase()).replace(/%/g,"~");
@@ -928,7 +944,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v5.4-strongs",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v5.5-wordstudy",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -1293,7 +1309,9 @@ function viewStudy(){
   const notes=Store.all("notes").sort((a,b)=>(b.updatedAt||"").localeCompare(a.updatedAt||""));
   const saved=Store.all("saved").sort((a,b)=>(b.savedAt||"").localeCompare(a.savedAt||""));
   const hls=Store.all("highlights").sort((a,b)=>(b.createdAt||b.date||"").localeCompare(a.createdAt||a.date||""));
-  const seg=`<div class="segs">${[["notes",`Notes · ${notes.length}`],["saved",`Saved · ${saved.length}`],["hl",`Highlights · ${hls.length}`]].map(([k,t])=>`<button class="seg ${studyTab===k?"on":""}" data-stab="${k}" style="min-height:34px;font-size:13px">${t}</button>`).join("")}</div>`;
+  const seg=`<div class="segs sscroll">${[["notes",`Notes · ${notes.length}`],["words",`Word studies · ${Store.all("wstudies").length}`],["how","How to study"],["saved",`Saved · ${saved.length}`],["hl",`Highlights · ${hls.length}`]].map(([k,t])=>`<button class="seg ${studyTab===k?"on":""}" data-stab="${k}" style="min-height:34px;font-size:13px">${t}</button>`).join("")}</div>`;
+  if(studyTab==="words")return seg+wsList();
+  if(studyTab==="how")return seg+howList();
   if(studyTab==="saved")return seg+(saved.length?`<div class="list">${saved.map(s=>`<button class="row" data-open-ref="${esc(s.ref)}"><div class="main"><div class="ref">${esc(s.ref)}</div><div class="s">${esc(kjvRef(s.ref)||s.text||"")}</div>${s.note?`<div class="small" style="color:var(--gold)">${esc(s.note)}</div>`:""}</div></button>`).join("")}</div>`:`<div class="empty">Verses you save will gather here.</div>`);
   if(studyTab==="hl")return seg+(hls.length?`<div class="list">${hls.map(h=>`<button class="row" data-open-ref="${esc(h.ref)}"><span class="hldot hl-${esc(h.color)}"></span><div class="main"><div class="ref">${esc(h.ref)}</div><div class="s"><span class="hlq hl-${esc(h.color)}">${esc(h.text||kjvRef(h.ref)||"")}</span></div>${h.note?`<div class="small" style="color:var(--gold);margin-top:4px">${esc(h.note)}</div>`:""}</div></button>`).join("")}</div>`:`<div class="empty">While reading, select any words to highlight them or add a note.</div>`);
   return seg+(notes.length?`<div class="list">${notes.map(noteRow).join("")}</div>`:`<div class="empty">Your Bible study notes live here. Each note can link to as many passages as you like.</div>`)+`<button class="btn primary block" data-act="newNote" style="margin-top:14px">${ic("plus")}New study note</button>`;
@@ -1316,15 +1334,16 @@ function sVerse(b,c,n){const v=SB[b]&&SB[b][c-1]&&SB[b][c-1][n-1];if(!v)return n
   return v.split("|").map(sg=>{const k=sg.lastIndexOf("~"),tx=k<0?sg:sg.slice(0,k),ids=k<0?"":sg.slice(k+1),h=esc(tx).replace(/\[(.*?)\]/g,"<i>$1</i>");return ids?`<span class="sg" data-sg="${ids}" role="button">${h}</span>`:h}).join(" ")}
 const sClean=t=>esc(String(t||"").replace(/[{}]/g,"").trim());
 const sLinked=t=>esc(String(t||"")).replace(/\b([GH])0*(\d{1,4})\b/g,(m,k,n)=>`<button class="slink" data-sref="${k+n}">${k+n}</button>`);
-function sCard(id){const g=id[0]==="G",e=(SD[g?"g":"h"]||{})[id.slice(1)];if(!e)return "";
+function sCard(id,bare){const g=id[0]==="G",e=(SD[g?"g":"h"]||{})[id.slice(1)];if(!e)return "";
   const [lem,tr,pr,def,kjv,der]=e;
   return `<div class="sx"><div class="sxh"><span class="sxl" lang="${g?"grc":"he"}" dir="${g?"ltr":"rtl"}">${esc(lem)}</span><div class="sxm"><b>${esc(tr)}</b>${pr?esc(pr):""}</div><span class="chip gold">${g?"Greek":"Hebrew"} ${id}</span></div>
   ${def?`<div class="sxd">${sClean(def)}</div>`:""}
   ${kjv?`<div class="label">Translated in the KJV as</div><p>${sClean(kjv)}</p>`:""}
   ${der?`<div class="label">Comes from</div><p>${sLinked(der)}</p>`:""}
-  <button class="btn ghost" data-sfind="${id}" style="margin-top:12px">Where it appears in ${esc(readerState().book)}</button><div class="sfl" id="sf-${id}"></div></div>`}
+  ${bare?"":`<div class="sfl" style="margin-top:12px"><button class="btn ghost" data-sfind="${id}">Where it appears in ${esc(readerState().book)}</button><button class="btn gold" data-sstudy="${id}">Start a word study</button></div><div class="sfl" id="sf-${id}"></div>`}</div>`}
 const S_CRED=`<p class="scred">Definitions come from Strong's Exhaustive Concordance (1890), as prepared by Open Scriptures (CC BY-SA). Word tagging is from the CrossWire KJV and STEPBible projects (CC BY). A tagged phrase can carry more than one original word.</p>`;
-function sMount(s){
+function sMount(s,ref){
+  s.querySelectorAll("[data-sstudy]").forEach(x=>x.onclick=()=>{const id=x.dataset.sstudy,e=(SD[id[0]==="G"?"g":"h"]||{})[id.slice(1)];const st=wsCreate([id],e?e[1]:id,ref||null);wsSheet(st.id)});
   s.querySelectorAll("[data-sref]").forEach(x=>x.onclick=()=>strongSheet(x.dataset.sref));
   s.querySelectorAll("[data-sfind]").forEach(x=>x.onclick=()=>{const id=x.dataset.sfind,b=readerState().book,box=s.querySelector("#sf-"+id),bk=SB[b];
     if(!bk){box.innerHTML=`<span class="small muted">Open Strong's mode in the reader first, then try again.</span>`;return}
@@ -1332,11 +1351,11 @@ function sMount(s){
     x.textContent=hits.length?`${hits.length} verse${hits.length===1?"":"s"} in ${b}`:`Not found in ${b}`;x.disabled=true;
     box.innerHTML=hits.slice(0,60).map(([c,v])=>`<button class="schip" data-sgo="${esc(b)} ${c}:${v}">${c}:${v}</button>`).join("")+(hits.length>60?`<span class="small muted" style="align-self:center">+${hits.length-60} more</span>`:"");
     box.querySelectorAll("[data-sgo]").forEach(y=>y.onclick=()=>openRef(y.dataset.sgo))})}
-async function strongSheet(idsStr,phrase){
+async function strongSheet(idsStr,phrase,ref){
   const ids=String(idsStr).split(",").filter(Boolean).sort((a,b)=>(a==="G3588")-(b==="G3588"));
   try{await Promise.all([...new Set(ids.map(i=>i[0]==="G"?"g":"h"))].map(sDict))}catch(e){return toast("Couldn't load Strong's. Check your connection.")}
   const t=phrase?"“"+phrase.replace(/[\[\]]/g,"").replace(/[.,;:!?]+$/,"")+"”":"Strong's";
-  openSheet(t,ids.map(sCard).join("")+S_CRED,sMount)}
+  openSheet(t,ids.map(i=>sCard(i)).join("")+S_CRED,s=>sMount(s,ref))}
 function sLookupSheet(){
   openSheet("Look up Strong's",`<p class="small muted" style="margin:0 0 10px">Type a number such as G26 or H430, or an English word such as grace.</p><div class="field"><input type="text" id="sl-q" placeholder="G26, H430 or grace" autocapitalize="off" autocomplete="off" enterkeyhint="search"></div><button class="btn primary block" id="sl-go">Look up</button><div id="sl-out" style="margin-top:14px"></div>${S_CRED}`,s=>{
     const q=s.querySelector("#sl-q"),out=s.querySelector("#sl-out");
@@ -1351,6 +1370,206 @@ function sLookupSheet(){
       out.innerHTML=res.length?`<div class="list">${res.slice(0,40).map(([id,e])=>`<button class="row" data-sid="${id}"><div class="main"><div class="t">${esc(e[1])} <span class="muted small">${id}</span></div><div class="s">${sClean(e[3]||e[4])}</div></div></button>`).join("")}</div>${res.length>40?`<p class="small muted" style="margin-top:8px">Showing 40 of ${res.length}. Try a more specific word.</p>`:""}`:`<p class="muted">Nothing found for “${esc(v)}”.</p>`;
       out.querySelectorAll("[data-sid]").forEach(x=>x.onclick=()=>strongSheet(x.dataset.sid))}
     s.querySelector("#sl-go").onclick=go;q.addEventListener("keydown",e=>{if(e.key==="Enter")go()})})}
+
+/* ---------- Word studies ---------- */
+const WS_SECT=[["The Law",0,4],["History",5,16],["Poetry & Wisdom",17,21],["Prophets",22,38],["Gospels",39,42],["Acts",43,43],["Letters",44,64],["Revelation",65,65]];
+const WS_Q=[
+["Observe","count","What do the numbers tell you?","How often does it appear, and where? Mostly the Old Testament, mostly the New, or both? Which part of the Bible uses it most?"],
+["Observe","words","What does the word mean in the original language?","Read each entry above. If there is more than one original word, how do they differ? Say it in your own words."],
+["Observe","first","What was happening at the first mention?","Who is speaking, who is listening, and what is going on? Read the whole chapter, not just the verse."],
+["Observe","last","What was happening at the last mention?","Is the word used the same way as the first time, or has something grown or changed by the end of the story?"],
+["Interpret","shift","Does the meaning change between the Old and New Testament?","Compare the verses you picked from each side. What stays the same? What is new now that Christ has come?"],
+["Interpret","theme","Is there a common theme across the places it appears?","Look at who it is about, who is speaking, and what it is connected to. What keeps coming up?"],
+["Interpret","kjv","Why might the KJV use different English words?","See the KJV words above. Does the sentence around each one explain the choice?"],
+["Interpret","god","What does it show about who God is?","Look at what God does, says, or is like in the verses you picked."],
+["Interpret","christ","How does it point to Jesus?","Follow the word toward the cross and the empty tomb. How does Christ fulfill it, explain it, or show it fully?"],
+["Apply","apply","How should this change the way I live this week?","One small, specific thing. What do I believe differently? What will I do? Who will I serve or forgive?"],
+["Apply","pray","What will I pray about this?","Turn what you learned into a prayer."]];
+const WSX={}; /* cache of every use of a Strong's number: id -> [[bookIndex,chapter,verse,phrase],...] */
+const wsAllLoaded=()=>BOOKS.every(([b])=>SB[b]||SB["_e"+b]);
+async function wsLoadAll(onp){
+  const todo=BOOKS.map(([b])=>b).filter(b=>!SB[b]);let done=BOOKS.length-todo.length;onp&&onp(done);
+  const worker=async()=>{while(todo.length){const b=todo.shift();SB["_e"+b]&&0;delete SB["_e"+b];await sLoadBook(b);done++;onp&&onp(done)}};
+  await Promise.all([worker(),worker(),worker(),worker(),worker()]);
+}
+function wsHits(id){
+  if(WSX[id])return WSX[id];const out=[];
+  BOOKS.forEach(([b],bi)=>{const bk=SB[b];if(!bk)return;bk.forEach((ch,ci)=>ch.forEach((v,vi)=>{if(!v)return;for(const sg of v.split("|")){const k=sg.lastIndexOf("~");if(k>=0&&(","+sg.slice(k+1)+",").includes(","+id+",")){out.push([bi,ci+1,vi+1,sg.slice(0,k)]);return}}}))});
+  return WSX[id]=out}
+const wsRef=h=>`${BOOKS[h[0]][0]} ${h[1]}:${h[2]}`;
+const wsText=ref=>kjvRef(ref)||"";
+function wsStats(st){
+  const per=st.sids.map(id=>{const h=wsHits(id);const ot=h.filter(x=>x[0]<39).length;return{id,h,ot,nt:h.length-ot}});
+  const seen=new Map();per.forEach(p=>p.h.forEach(x=>seen.set(x[0]*1e6+x[1]*1e3+x[2],x)));
+  const all=[...seen.entries()].sort((a,b)=>a[0]-b[0]).map(e=>e[1]);
+  const sect=WS_SECT.map(([n,a,b])=>[n,all.filter(x=>x[0]>=a&&x[0]<=b).length]);
+  const books=BOOKS.map(([b],i)=>[b,all.filter(x=>x[0]===i).length]).filter(x=>x[1]);
+  const words={};per.forEach(p=>p.h.forEach(x=>{let w=x[3].replace(/[\[\]]/g,"").toLowerCase().replace(/[^a-z' -]/g,"").trim().replace(/^(the|a|an) /,"");if(w)words[w]=(words[w]||0)+1}));
+  const ren=Object.entries(words).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  return{per,all,ot:all.filter(x=>x[0]<39).length,nt:all.filter(x=>x[0]>=39).length,sect,books,ren,first:all[0],last:all[all.length-1]}}
+function wsPrompt(st,S){
+  const lines=[`I'm doing a Bible word study in the King James Version. Please help me think it through in plain language.`,``,`Word: ${st.title}`];
+  st.sids.forEach(id=>{const e=(SD[id[0]==="G"?"g":"h"]||{})[id.slice(1)];if(e)lines.push(`- ${id} ${e[0]} (${e[1]}): ${String(e[3]).replace(/[{}]/g,"").trim()}`)});
+  if(S){lines.push(``,`It appears in ${S.all.length} verses: ${S.ot} in the Old Testament and ${S.nt} in the New Testament.`);
+    if(S.first)lines.push(`First mention: ${wsRef(S.first)} — ${wsText(wsRef(S.first))}`);
+    if(S.last)lines.push(`Last mention: ${wsRef(S.last)} — ${wsText(wsRef(S.last))}`);
+    if(S.ren.length)lines.push(`The KJV renders it as: ${S.ren.map(([w,n])=>`${w} (${n})`).join(", ")}`)}
+  if(st.verses.length){lines.push(``,`Verses I picked:`);st.verses.forEach(v=>lines.push(`- ${v.ref}: ${wsText(v.ref)}`))}
+  lines.push(``,`Please help me with these questions. Quote the verses you use, separate what the text says from what is debated, and tell me where you are unsure:`);
+  WS_Q.forEach(([g,id,q],i)=>lines.push(`${i+1}. ${q}${st.ans&&st.ans[id]?` (My thoughts so far: ${st.ans[id]})`:""}`));
+  return lines.join("\n")}
+function wsFind(v){
+  const m=/^([gh])?\s*0*(\d{1,4})$/i.exec(v.trim());
+  if(m){const nt=NT.includes(readerState().book),k=(m[1]||(nt?"g":"h")).toLowerCase(),e=(SD[k]||{})[m[2]];return e?[[k.toUpperCase()+m[2],e]]:[]}
+  const w=v.toLowerCase().replace(/[^a-z' -]/g,"").trim();if(w.length<2)return[];
+  const re=new RegExp("(^|[^a-z])"+w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"([^a-z]|$)","i"),res=[];
+  for(const k of["g","h"])for(const n in SD[k]){const e=SD[k][n];if(re.test(e[4])||e[1].toLowerCase()===w)res.push([k.toUpperCase()+n,e,(e[4]||"").toLowerCase().split(/[,;]/)[0].trim()===w?0:1])}
+  return res.sort((a,b)=>a[2]-b[2]).slice(0,60)}
+function wsCreate(sids,title,ref){
+  const same=Store.all("wstudies").find(s=>s.sids.length===sids.length&&sids.every(i=>s.sids.includes(i)));
+  let st=same;if(!st){st={id:uid(),title,sids,verses:[],ans:{},createdAt:today()}}
+  if(ref&&!st.verses.some(v=>v.ref===ref))st.verses.push({ref});
+  Store.put("wstudies",st);return st}
+function wsList(){
+  const L=Store.all("wstudies").sort((a,b)=>(b.updatedAt||"").localeCompare(a.updatedAt||""));
+  return `<p class="muted small" style="margin:0 0 12px;line-height:1.5">A word study follows one word through the whole Bible: what it meant in Hebrew or Greek, where it first appears, where it last appears, and what it shows about God.</p>`+
+   (L.length?`<div class="list">${L.map(s=>`<button class="row" data-ws="${s.id}"><div class="main"><div class="t">${esc(s.title)}</div><div class="small muted">${s.sids.join(" · ")} · ${s.verses.length} verse${s.verses.length===1?"":"s"} · ${WS_Q.filter(q=>s.ans&&s.ans[q[1]]).length}/${WS_Q.length} answered</div></div></button>`).join("")}</div>`:`<div class="empty">No word studies yet. Start with a word you keep wondering about, like grace, love, faith or peace.</div>`)+
+   `<button class="btn primary block" data-wsnew style="margin-top:14px">${ic("plus")}Start a word study</button>`}
+function wsNewSheet(pre){
+  const pick=new Map();
+  openSheet("Start a word study",`<p class="small muted" style="margin:0 0 10px">Type an English word (grace) or a Strong's number (G5485). Pick every original word you want to study together. For a whole-Bible study, choose both a Hebrew and a Greek word.</p>
+   <div class="field"><input type="text" id="wn-q" placeholder="grace, love, G26, H430" autocapitalize="off" autocomplete="off" enterkeyhint="search"></div>
+   <button class="btn block" id="wn-find">Find words</button><div id="wn-out" style="margin-top:12px"></div>
+   <div id="wn-pick" class="small muted" style="margin:10px 0 8px"></div><button class="btn primary block" id="wn-go" disabled>Start study</button>`,s=>{
+    const q=s.querySelector("#wn-q"),out=s.querySelector("#wn-out"),go=s.querySelector("#wn-go"),pk=s.querySelector("#wn-pick");let word="";
+    const upd=()=>{pk.textContent=pick.size?`Studying: ${[...pick.keys()].join(", ")}`:"";go.disabled=!pick.size;
+      out.querySelectorAll("[data-wp]").forEach(x=>x.setAttribute("aria-pressed",pick.has(x.dataset.wp)))};
+    async function find(){const v=q.value.trim();if(!v)return;word=v;
+      try{await Promise.all([sDict("g"),sDict("h")])}catch(e){out.innerHTML=`<p class="muted">Couldn't load Strong's. Check your connection.</p>`;return}
+      const r=wsFind(v);
+      out.innerHTML=r.length?`<div class="list">${r.map(([id,e])=>`<button class="row pickrow" data-wp="${id}" aria-pressed="false"><span class="chk"></span><div class="main"><div class="t">${esc(e[1])} <span class="muted small">${id} · ${id[0]==="G"?"Greek":"Hebrew"}</span></div><div class="s">${sClean(e[3]||e[4])}</div></div></button>`).join("")}</div>`:`<p class="muted">Nothing found for “${esc(v)}”. Try another word or a number.</p>`;
+      out.querySelectorAll("[data-wp]").forEach(x=>x.onclick=()=>{const id=x.dataset.wp;pick.has(id)?pick.delete(id):pick.set(id,1);upd()});
+      if(r.length===1&&/^[gh]?\d+$/i.test(v.trim())){pick.set(r[0][0],1)}upd()}
+    s.querySelector("#wn-find").onclick=find;q.addEventListener("keydown",e=>{if(e.key==="Enter")find()});
+    go.onclick=()=>{const ids=[...pick.keys()],e=(SD[ids[0][0]==="G"?"g":"h"]||{})[ids[0].slice(1)];
+      const t=/^[gh]?\d+$/i.test(word)?(e?e[1]:ids[0]):(word.charAt(0).toUpperCase()+word.slice(1));const st=wsCreate(ids,t);wsSheet(st.id)};
+    if(pre){q.value=pre;find()}})}
+function wsBars(rows){const mx=Math.max(1,...rows.map(r=>r[1]));return rows.map(([n,c])=>`<div class="wsb"><span>${esc(n)}</span><i style="--w:${Math.round(c/mx*100)}%"></i><b>${c}</b></div>`).join("")}
+function wsVerseBox(label,h){if(!h)return"";const ref=wsRef(h);return `<button class="wsv" data-open-ref="${esc(ref)}"><span class="label">${label}</span><b>${esc(ref)}</b><span class="serif">${esc(wsText(ref))}</span></button>`}
+async function wsSheet(id){
+  let st=Store.get("wstudies",id);if(!st)return;
+  try{await Promise.all([sDict("g"),sDict("h")])}catch(e){return toast("Couldn't load Strong's. Check your connection.")}
+  const need=!wsAllLoaded();
+  openSheet(st.title,`<div id="ws-body">${need?`<p class="muted" id="ws-prog">Counting every verse in the Bible…</p>`:""}</div>`,s=>{
+    let saveT=null;const body=s.querySelector("#ws-body");
+    const flush=()=>{clearTimeout(saveT);saveT=null;const t=s.querySelector("#ws-title");if(t&&t.value.trim())st.title=t.value.trim();s.querySelectorAll("[data-wq]").forEach(x=>{st.ans=st.ans||{};if(x.value.trim())st.ans[x.dataset.wq]=x.value.trim();else delete st.ans[x.dataset.wq]});Store.put("wstudies",st)};
+    s._flush=()=>{if(saveT!==null)flush()};
+    const later=()=>{clearTimeout(saveT);saveT=setTimeout(flush,700)};
+    function draw(){
+      st=Store.get("wstudies",id)||st;const S=wsStats(st);
+      const grp={};WS_Q.forEach(q=>(grp[q[0]]=grp[q[0]]||[]).push(q));
+      body.innerHTML=`<div class="field"><label for="ws-title">Study name</label><input type="text" id="ws-title" value="${esc(st.title)}" maxlength="60"></div>
+      <div class="label" style="margin-top:6px">The original words</div>${st.sids.map(i=>sCard(i,true)).join("")}
+      <div class="label" style="margin-top:18px">By the numbers</div>
+      <p class="wssum"><b>${S.all.length}</b> verse${S.all.length===1?"":"s"} in all: <b>${S.ot}</b> in the Old Testament, <b>${S.nt}</b> in the New.</p>
+      ${S.per.length>1?`<div class="small muted" style="margin-bottom:8px">${S.per.map(p=>`${p.id}: ${p.h.length} (OT ${p.ot}, NT ${p.nt})`).join(" · ")}</div>`:""}
+      ${S.all.length?`<div class="wsbars">${wsBars(S.sect)}</div><details class="wsd"><summary>Every book</summary><div class="sfl">${S.books.map(([b,c])=>`<button class="schip" data-open-ref="${esc(b+" 1")}">${esc(b)} ${c}</button>`).join("")}</div></details>`:`<p class="muted">This word isn't tagged in the KJV text.</p>`}
+      ${S.all.length?`<div class="label" style="margin-top:18px">First and last mention</div>${wsVerseBox("First",S.first)}${S.all.length>1?wsVerseBox("Last",S.last):""}`:""}
+      ${S.ren.length?`<div class="label" style="margin-top:18px">How the KJV words it</div><div class="sfl">${S.ren.map(([w,n])=>`<span class="chip gold">${esc(w)} · ${n}</span>`).join("")}</div><p class="small muted" style="margin-top:6px">Counted from tagged phrases, so a phrase can include small helper words.</p>`:""}
+      <div class="label" style="margin-top:18px">Verses in this study</div>
+      ${st.verses.length?`<div class="list">${st.verses.map((v,i)=>`<div class="row wsr"><button class="main" data-open-ref="${esc(v.ref)}" style="text-align:left;background:none;border:0;color:inherit;padding:0"><div class="ref">${esc(v.ref)}</div><div class="s">${esc(wsText(v.ref))}</div></button><button class="iconbtn" data-wsx="${i}" aria-label="Remove ${esc(v.ref)}">${ic("x")}</button></div>`).join("")}</div>`:`<p class="muted small">Add the verses that matter most. Search the Bible, or pick from the places this word appears.</p>`}
+      <button class="btn block" id="ws-add" style="margin-top:10px">${ic("plus")}Add verses</button>
+      <div class="label" style="margin-top:22px">Dig deeper</div>
+      ${Object.entries(grp).map(([g,qs])=>`<h3 class="serif" style="font-size:1.1rem;margin:14px 0 4px">${g}</h3>${qs.map(([,qid,q,hint])=>`<div class="field"><label for="wq-${qid}" style="font-weight:600">${esc(q)}</label><p class="small muted" style="margin:0 0 6px">${esc(hint)}</p><textarea id="wq-${qid}" data-wq="${qid}" rows="3" class="serif">${esc((st.ans||{})[qid]||"")}</textarea></div>`).join("")}`).join("")}
+      <button class="btn gold block" id="ws-copy" style="margin-top:6px">Copy a prompt for Claude</button>
+      <p class="small muted" style="margin:6px 0 14px">Paste it into Claude to work through the questions together, then bring the answers back into the boxes above.</p>
+      <button class="btn danger block" id="ws-del">Delete this study</button>`;
+      body.querySelectorAll("[data-wq],#ws-title").forEach(x=>x.addEventListener("input",later));
+      body.querySelectorAll("[data-wsx]").forEach(x=>x.onclick=()=>{flush();st.verses.splice(+x.dataset.wsx,1);Store.put("wstudies",st);draw()});
+      body.querySelector("#ws-add").onclick=()=>{flush();wsAddSheet(id)};
+      body.querySelector("#ws-copy").onclick=async()=>{flush();try{await navigator.clipboard.writeText(wsPrompt(st,S));toast("Copied. Paste it into Claude.")}catch(e){toast("Copying isn't allowed here")}};
+      body.querySelector("#ws-del").onclick=async()=>{if(await confirmBox(`Delete the study “${st.title}”?`)){Store.del("wstudies",id);closeSheet()}};
+    }
+    if(need){wsLoadAll(n=>{const p=s.querySelector("#ws-prog");if(p)p.textContent=`Counting every verse in the Bible… ${n}/66`}).then(()=>{if(sheetEl===s){loadKJV().then(()=>{if(sheetEl===s)draw()})}})}
+    else loadKJV().then(()=>{if(sheetEl===s)draw()});
+    if(!need&&KJV.state==="ready")draw();
+  })}
+let wsFlat=null;
+function wsFlatten(){if(wsFlat||KJV.state!=="ready")return wsFlat;wsFlat=[];BOOKS.forEach(([b])=>{const chs=KJV.ch[b]||{};Object.keys(chs).map(Number).sort((a,b)=>a-b).forEach(c=>chs[c].forEach(([n,t])=>{const p=plainV(t);wsFlat.push([`${b} ${c}:${n}`,p,p.toLowerCase()])}))});return wsFlat}
+function wsAddSheet(id){
+  const st=Store.get("wstudies",id);if(!st)return;const have=new Set(st.verses.map(v=>v.ref)),sel=new Set();let tab="word",q="",lim=40;
+  openSheet("Add verses",`<div class="segs" id="wa-t"><button class="seg on" data-t="word">Where this word appears</button><button class="seg" data-t="search">Search the Bible</button></div>
+   <div class="field"><input type="text" id="wa-q" placeholder="Filter these verses" autocapitalize="off" autocomplete="off"></div>
+   <div id="wa-l"></div><button class="btn primary block" id="wa-go" style="margin-top:12px" disabled>Add verses</button>`,s=>{
+    const l=s.querySelector("#wa-l"),qi=s.querySelector("#wa-q"),go=s.querySelector("#wa-go");
+    const rowsWord=()=>{const S=wsStats(st);return S.all.map(h=>[wsRef(h)])};
+    function rows(){
+      if(tab==="word"){let r=rowsWord().map(([ref])=>[ref,wsText(ref)]);const f=q.toLowerCase();if(f)r=r.filter(([ref,t])=>(ref+" "+t).toLowerCase().includes(f));return r}
+      const t=q.trim();if(!t)return null;const p=parseRef(t);
+      if(p&&p.v){const ref=`${p.book} ${p.ch}:${p.v}${p.v2?"-"+p.v2:""}`;return[[ref,wsText(ref)]]}
+      const F=wsFlatten();if(!F)return"loading";const ws=t.toLowerCase().split(/\s+/).filter(Boolean);
+      return F.filter(x=>ws.every(w=>x[2].includes(w))).map(x=>[x[0],x[1]])}
+    function draw(){const r=rows();
+      if(r==="loading"){l.innerHTML=`<p class="muted">Loading the Bible text…</p>`;return}
+      if(r===null){l.innerHTML=`<p class="muted small">Type a reference like John 3:16, or words like “living water”.</p>`;return}
+      l.innerHTML=r.length?`<p class="small muted" style="margin:0 0 8px">${r.length} verse${r.length===1?"":"s"}${r.length>lim?`, showing ${lim}`:""}</p><div class="list">${r.slice(0,lim).map(([ref,t])=>`<button class="row pickrow" data-wsel="${esc(ref)}" aria-pressed="${sel.has(ref)||have.has(ref)}" ${have.has(ref)?"disabled":""}><span class="chk"></span><div class="main"><div class="ref">${esc(ref)}${have.has(ref)?` <span class="muted small">already added</span>`:""}</div><div class="s">${esc(t)}</div></div></button>`).join("")}</div>${r.length>lim?`<button class="btn block" id="wa-more" style="margin-top:8px">Show more</button>`:""}`:`<p class="muted">Nothing found.</p>`;
+      l.querySelectorAll("[data-wsel]").forEach(x=>x.onclick=()=>{const ref=x.dataset.wsel;sel.has(ref)?sel.delete(ref):sel.add(ref);x.setAttribute("aria-pressed",sel.has(ref));upd()});
+      const m=l.querySelector("#wa-more");if(m)m.onclick=()=>{lim+=40;draw()}}
+    const upd=()=>{go.disabled=!sel.size;go.textContent=sel.size?`Add ${sel.size} verse${sel.size===1?"":"s"}`:"Add verses"};
+    s.querySelectorAll("#wa-t [data-t]").forEach(b=>b.onclick=()=>{tab=b.dataset.t;q="";qi.value="";lim=40;s.querySelectorAll("#wa-t .seg").forEach(x=>x.classList.toggle("on",x===b));qi.placeholder=tab==="word"?"Filter these verses":"John 3:16 or “living water”";if(tab==="search"&&KJV.state!=="ready")loadKJV().then(()=>{if(sheetEl===s)draw()});draw()});
+    let t=null;qi.addEventListener("input",()=>{clearTimeout(t);t=setTimeout(()=>{q=qi.value;lim=40;draw()},250)});
+    go.onclick=()=>{const cur=Store.get("wstudies",id)||st;sel.forEach(ref=>{if(!cur.verses.some(v=>v.ref===ref))cur.verses.push({ref})});
+      cur.verses.sort((a,b)=>{const pa=parseRef(a.ref),pb=parseRef(b.ref);const ia=BOOKS.findIndex(x=>x[0]===pa.book),ib=BOOKS.findIndex(x=>x[0]===pb.book);return ia-ib||pa.ch-pb.ch||pa.v-pb.v});
+      Store.put("wstudies",cur);toast(`${sel.size} added`);wsSheet(id)};
+    draw()})}
+/* ---------- How to study ---------- */
+const C2C=[["Jesus, the Word who was there at the start","John 1:1-14","John 1"],["God creates the world","Genesis 1:1–2:3","Genesis 1"],["God makes man and woman","Genesis 2:4-25","Genesis 2"],["The first sin","Genesis 3","Genesis 3"],["Noah and the flood","Genesis 6:9–8:22","Genesis 6"],["God's promise to Abraham","Genesis 12:1-9","Genesis 12"],["A ram in place of Isaac","Genesis 22:1-19","Genesis 22"],["The Passover lamb","Exodus 12:1-30","Exodus 12"],["The Law at Sinai","Exodus 20:1-21","Exodus 20"],["The Day of Atonement","Leviticus 16","Leviticus 16"],["God's promise to David","2 Samuel 7:1-17","2 Samuel 7"],["The suffering servant","Isaiah 53","Isaiah 53"],["Jesus is born","Luke 2:1-20","Luke 2"],["Jesus forgives and heals","Mark 2:1-12","Mark 2"],["The cross","Luke 23:26-49","Luke 23"],["The empty tomb","Luke 24:1-35","Luke 24"],["A new heaven and a new earth","Revelation 21:1–22:5","Revelation 21"]];
+const HOW=[
+{t:"Where to begin",s:"Three simple steps: observe, interpret, apply.",b:[
+["p","You don't need a seminary degree to study the Bible. You need a few good questions, patience, and the Holy Spirit's help. Almost every method comes down to three steps."],
+["h","1. Observe: what does it say?"],["p","Read slowly, and read it twice. Notice who is speaking, who is listening, where and when it happens, and which words repeat. Don't explain anything yet. Just notice."],
+["h","2. Interpret: what does it mean?"],["p","Now ask what the passage meant to the first readers and why the writer wrote it. What does it show about God? Check your answer against the verses around it and the rest of Scripture."],
+["h","3. Apply: what will I do?"],["p","Bring it home. What do I now believe, confess, or change? Make it small and specific enough to do this week."],
+["tip","<b>A starter routine (15 minutes):</b> pray for understanding, read the passage twice, write down three things you notice, one question, and one thing you will do. Save it as a study note."],
+["p","You are not alone in this. Truzt gives you the reader, Strong's, notes and word studies to help with each step."]]},
+{t:"Big words, made simple",s:"Exegesis, hermeneutics, context and more, in plain English.",b:[
+["p","Church language can sound intimidating, but most of these ideas are simple. Here they are in everyday words."],
+["ul",["<b>Exegesis</b> (ex-eh-JEE-sis): drawing out of the text what is really there. It means asking what the writer said and meant. The word comes from a Greek word meaning “to lead out.”","<b>Eisegesis</b> (eye-seh-JEE-sis): the opposite, reading our own ideas into the text. We all do it by accident, so we check ourselves.","<b>Hermeneutics</b> (her-meh-NEW-tiks): the rules and principles for interpreting well. If exegesis is doing the reading, hermeneutics is the guide to reading it well.","<b>Context</b>: what surrounds a verse: the verses around it, the book it is in, the time and culture it was written in, and the whole Bible.","<b>Genre</b>: the type of writing, such as history, poetry, prophecy, letters or law. Each is read a little differently.","<b>Canon</b>: the 66 books the church recognizes as Scripture.","<b>Cross-reference</b>: another verse that touches the same idea. Scripture helps explain Scripture.","<b>Concordance</b>: an index of where each word appears. Strong's is a famous one that also numbers every original Hebrew and Greek word.","<b>Lexicon</b>: a dictionary of the original-language words.","<b>Original languages</b>: the Old Testament was written mostly in Hebrew (a little in Aramaic) and the New Testament in Greek.","<b>Covenant</b>: a binding promise God makes with people, such as with Noah, Abraham, Moses, David, and the new covenant in Christ.","<b>Typology</b>: when a person, event or thing in the Old Testament points ahead to Christ, like the Passover lamb.","<b>Inductive study</b>: studying by starting with the text itself (observe, interpret, apply) before reading anyone's opinion.","<b>Pericope</b> (peh-RIK-oh-pee): a short passage that holds together as one unit, like a parable or a story.","<b>Proof-texting</b>: pulling a verse out of its setting to “prove” a point it was never making."]]]},
+{t:"Exegesis: let the text speak",s:"A step-by-step way to find what a passage really says.",b:[
+["p","Exegesis simply means careful reading. Try these steps on any passage, one at a time."],
+["h","Step 1. Pray and read the whole passage"],["p","Ask God to open your eyes. Read the entire chapter or story, not just one verse. Read it twice."],
+["h","Step 2. Ask the six questions"],["ul",["<b>Who</b> is speaking? Who is listening? Who is it about?","<b>What</b> is happening? What is being said?","<b>Where</b> and <b>when</b> does it take place?","<b>Why</b> does the writer say it? What problem or question comes before?","<b>How</b> is it said: a command, a promise, a story, a song?","<b>So what?</b> What does this show about God and people?"]],
+["h","Step 3. Check the context"],["p","Read the verses just before and after. Then ask which book it is in, who wrote it, who it was written to, and what was going on in their lives."],
+["h","Step 4. Study the key words"],["p","Tap Strong's in the reader to see the Hebrew or Greek behind a word. For an important word, start a word study to see everywhere it appears."],
+["h","Step 5. Compare other Scripture"],["p","Look for other verses on the same idea. Never let one obscure verse overrule many clear ones."],
+["h","Step 6. State it in one sentence"],["p","Write the main point in your own words. Then check it: does it match the whole passage, or only the part I liked?"],
+["btn","wsNew","Try a word study"]]},
+{t:"Hermeneutics: how we read",s:"The guiding principles that keep us on solid ground.",b:[
+["p","Hermeneutics is a big word for a simple question: how do I read this well? These principles have guided Christians for centuries."],
+["ul",["<b>Scripture explains Scripture.</b> The clear passages help us with the harder ones.","<b>Context is king.</b> A verse means what it means in its setting. A verse without a context is just a pretext.","<b>Start with the plain meaning.</b> Take the text in its natural sense, remembering that poetry and symbols are read as poetry and symbols.","<b>Then, then. Now.</b> Ask what it meant to the first readers, find the lasting truth behind it, then ask how it applies to us today.","<b>Different writing, different reading.</b> A psalm is not a law code and a parable is not a news report.","<b>Christ is the center.</b> Jesus said the Scriptures speak of Him (Luke 24:27). Ask how each passage leads toward Him.","<b>Humility.</b> Compare your thoughts with the church, with trusted teachers, and with the Spirit. Some things Christians still disagree on, so hold those loosely.","<b>Obey what you learn.</b> We study to know God and walk with Him, not to collect facts (James 1:22)."]],
+["tip","<b>A quick check:</b> before you say “this verse means…”, ask whether you could explain it to the original readers and whether it fits the rest of the chapter."]]},
+{t:"Different kinds of writing",s:"How to read stories, poetry, prophecy, letters and law.",b:[
+["p","The Bible is a library of different kinds of writing. Knowing which kind you are reading helps you read it the way the author meant."],
+["ul",["<b>Law</b> (Genesis to Deuteronomy, in part): God's instruction for Israel. Ask what it shows about God's character and what it points to in Christ.","<b>History and stories</b> (Joshua to Esther, the Gospels, Acts): these show what happened. They do not always say what we should copy, so look for what the author wants us to see about God.","<b>Poetry and wisdom</b> (Job to Song of Solomon): written to be felt as well as understood. Expect pictures, repetition and honest emotion. Proverbs are general truths, not promises without exceptions.","<b>Prophecy</b> (Isaiah to Malachi, parts of Revelation): messages from God that call people back to Him, and often look ahead. Read each in its own time first.","<b>Gospels</b> (Matthew to John): the good news of Jesus, told with a purpose. Notice what each writer emphasizes.","<b>Letters</b> (Romans to Jude): real letters to real people. Read the whole letter in one sitting and ask what problem it answers.","<b>Revelation</b>: full of symbols and visions. Start by asking what they would have meant to the first readers, and hold the details with humility."]]]},
+{t:"Doing a word study",s:"Follow one word through the whole Bible.",b:[
+["p","A word study helps you see what a single word meant in the original language and how God uses it across Scripture. Here is a simple way to do it."],
+["h","Steps"],["ul",["<b>Pick a word</b> that matters in the passage you are reading.","<b>Find the original word.</b> Tap it in the reader with Strong's on. Different English words can come from one original word, and one English word can come from several.","<b>Read the definition</b> and how the KJV translates it.","<b>Check the first mention.</b> The first time a word appears often sets its tone.","<b>Check the last mention</b> to see where the story of that word ends.","<b>Count and compare.</b> Is it mostly in the Old Testament or New? Which books use it most?","<b>Read the verses in context.</b> This is where the meaning really comes from.","<b>Ask how it points to Christ</b> and what it shows about God.","<b>Apply it.</b> Write one thing you will do."]],
+["h","Cautions"],["ul",["<b>Context decides meaning, not the dictionary.</b> A word can mean different things in different sentences.","<b>Don't stuff every meaning into one verse.</b> Pick the one that fits the context.","<b>Don't build a doctrine on one word.</b> Test it against the whole Bible.","<b>Root meanings can mislead.</b> Where a word came from doesn't always tell you how it was used."]],
+["btn","wsNew","Start a word study"]]},
+{t:"Creation to Christ",s:"Follow God's story from Genesis to Jesus, one passage at a time.",c2c:true,b:[
+["p","A Creation to Christ study walks through the Bible's big story in order: creation, the fall, God's promises, His rescue, and Jesus. Many churches and ministries use this approach because the whole story makes each part clearer. You read one passage per sitting, then talk it through with a few simple questions."],
+["h","How to do a session"],["ul",["<b>Pray.</b> Ask God to speak.","<b>Read</b> the passage slowly, twice.","<b>Retell</b> it in your own words, as if telling a friend.","<b>Ask:</b> What stands out to me? What is hard to understand?","<b>Ask:</b> What does this show me about God? About people?","<b>Ask:</b> Where do I see our need for a Savior? How does this point to Jesus?","<b>Decide:</b> What will I do because of this?","<b>Share:</b> Who will I tell, or who can I do this with?"]],
+["tip","Do this alone, with a friend, or with a small group. Write your answers in a study note and tick off each story below as you go."],
+["h","The stories"],["c2c"]]}];
+const c2cDone=()=>(Store.get("settings","c2c")||{id:"c2c",done:{}}).done||{};
+function c2cHtml(){const d=c2cDone();return `<div class="list">${C2C.map(([t,r,o],i)=>`<div class="row c2c"><button class="chkbtn" data-c2c="${i}" aria-pressed="${!!d[i]}" aria-label="Mark done: ${esc(t)}"><span class="chk"></span></button><button class="main" data-open-ref="${esc(o)}" style="text-align:left;background:none;border:0;color:inherit;padding:0"><div class="t">${i+1}. ${esc(t)}</div><div class="small muted">${esc(r)}</div></button></div>`).join("")}</div><p class="small muted" style="margin-top:8px"><span id="c2c-n">${Object.values(d).filter(Boolean).length}</span> of ${C2C.length} done</p>`}
+function howHtml(L){return L.b.map(x=>x[0]==="h"?`<h3 class="serif" style="font-size:1.15rem;margin:18px 0 6px">${x[1]}</h3>`:x[0]==="p"?`<p style="line-height:1.6;margin:0 0 10px">${x[1]}</p>`:x[0]==="ul"?`<ul class="howl">${x[1].map(i=>`<li>${i}</li>`).join("")}</ul>`:x[0]==="tip"?`<div class="howtip">${x[1]}</div>`:x[0]==="c2c"?`<div id="c2c-box">${c2cHtml()}</div>`:x[0]==="btn"?`<button class="btn gold block" data-how="${x[1]}" style="margin:12px 0">${x[2]}</button>`:"").join("")}
+function howSheet(i){const L=HOW[i];
+  openSheet(L.t,howHtml(L)+`<p class="small muted" style="margin-top:14px">Next: ${i<HOW.length-1?`<button class="slink" data-hnext>${esc(HOW[i+1].t)}</button>`:"you're done. Pick a passage and begin."}</p>`,s=>{
+    s.querySelectorAll("[data-how]").forEach(b=>b.onclick=()=>{if(b.dataset.how==="wsNew")wsNewSheet()});
+    const n=s.querySelector("[data-hnext]");if(n)n.onclick=()=>howSheet(i+1);
+    const box=s.querySelector("#c2c-box");if(box)box.addEventListener("click",e=>{const b=e.target.closest("[data-c2c]");if(!b)return;const cur=Store.get("settings","c2c")||{id:"c2c",done:{}};cur.done={...cur.done,[b.dataset.c2c]:!cur.done[b.dataset.c2c]};Store.put("settings",cur);box.innerHTML=c2cHtml()})})}
+function howList(){return `<p class="muted small" style="margin:0 0 12px;line-height:1.5">New to Bible study? These short lessons turn the big church words into simple steps you can do on your own.</p><div class="list">${HOW.map((L,i)=>`<button class="row" data-how-open="${i}"><div class="main"><div class="t">${esc(L.t)}</div><div class="small muted">${esc(L.s)}</div></div></button>`).join("")}</div>`}
 
 /* ---------- Sheets ---------- */
 function bookPicker(){
@@ -1524,7 +1743,10 @@ document.addEventListener("click",async e=>{
   if(b=t.closest("[data-wtab]")){wordTab=b.dataset.wtab;try{localStorage.setItem("truzt-last",JSON.stringify({route,wordTab,at:Date.now()}))}catch(e){}render();return}
   if(b=t.closest("[data-stab]")){studyTab=b.dataset.stab;render();return}
   if(b=t.closest("[data-open-ref]")){openRef(b.dataset.openRef);return}
-  if(b=t.closest("[data-sg]")){strongSheet(b.dataset.sg,b.textContent);return}
+  if(b=t.closest("[data-sg]")){const vv=b.closest("[data-vs]"),rs=readerState();strongSheet(b.dataset.sg,b.textContent,vv?`${rs.book} ${rs.ch}:${vv.dataset.vs}`:null);return}
+  if(b=t.closest("[data-ws]")){wsSheet(b.dataset.ws);return}
+  if(t.closest("[data-wsnew]")){wsNewSheet();return}
+  if(b=t.closest("[data-how-open]")){howSheet(+b.dataset.howOpen);return}
   if(t.closest("#hlbar"))return;
   if(b=t.closest("mark[data-hid]")){const sel=getSelection();if(sel&&!sel.isCollapsed)return;markBar(b.dataset.hid,b);return}
   if(b=t.closest("[data-vs]")){const sel=getSelection();if(sel&&!sel.isCollapsed&&String(sel).trim())return;const r=readerState();verseActions(r.book,r.ch,+b.dataset.vs);return}
