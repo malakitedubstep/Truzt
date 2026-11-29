@@ -863,25 +863,34 @@ function signInSheet(sb){
   let mode="in";
   const o=document.createElement("div");o.id="auth";document.body.append(o);
   const draw=()=>{
-    o.innerHTML=`<div class="authcard"><img class="authlogo" src="images/logo.jpg" alt="Truzt"><h2>${mode==="in"?"Welcome back":"Create your login"}</h2>
-    <p class="muted" style="margin-bottom:14px">${mode==="in"?"Sign in to your walk.":"Pick a username and password. No email needed."}</p>
+    o.innerHTML=`<div class="authcard"><img class="authlogo" src="images/logo.jpg" alt="Truzt"><h2>${mode==="in"?"Welcome back":mode==="reset"?"Reset your password":"Create your login"}</h2>
+    <p class="muted" style="margin-bottom:14px">${mode==="in"?"Sign in to your walk.":mode==="reset"?"Enter your username, the recovery code you saved, and a new password.":"Pick a username and password. No email needed."}</p>
     <div class="field"><label for="au-u">Username</label><input id="au-u" autocapitalize="off" autocomplete="username" autocorrect="off" spellcheck="false" placeholder="letters, numbers, . _ -"></div>
     ${mode==="up"?`<div class="field"><label for="au-n">Your first name</label><input id="au-n" autocomplete="given-name" placeholder="Shown in your Home greeting"></div>`:""}
-    <div class="field"><label for="au-p">Password</label><input id="au-p" type="password" autocomplete="${mode==="in"?"current-password":"new-password"}" placeholder="${mode==="up"?"At least 6 characters":""}"></div>
-    ${mode==="up"?`<div class="field"><label for="au-p2">Confirm password</label><input id="au-p2" type="password" autocomplete="new-password"></div>`:""}
-    <button class="btn primary block" id="au-go">${mode==="in"?"Sign in":"Create account"}</button>
+    ${mode==="reset"?`<div class="field"><label for="au-c">Recovery code</label><input id="au-c" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX"></div>`:""}
+    <div class="field"><label for="au-p">${mode==="reset"?"New password":"Password"}</label><input id="au-p" type="password" autocomplete="${mode==="in"?"current-password":"new-password"}" placeholder="${mode!=="in"?"At least 6 characters":""}"></div>
+    ${mode!=="in"?`<div class="field"><label for="au-p2">Confirm password</label><input id="au-p2" type="password" autocomplete="new-password"></div>`:""}
+    <button class="btn primary block" id="au-go">${mode==="in"?"Sign in":mode==="reset"?"Reset password":"Create account"}</button>
     <p class="small" id="au-msg" role="alert" style="margin:10px 0;color:#ffb3ae;min-height:18px"></p>
     <button class="linkbtn" id="au-sw">${mode==="in"?"New here? Create an account":"Already have an account? Sign in"}</button>
-    ${mode==="up"?`<p class="small muted" style="margin-top:12px">There's no password reset, so write your password down somewhere safe.</p>`:""}</div>`;
+    ${mode==="in"?`<button class="linkbtn" id="au-fg" style="margin-top:6px">Forgot password?</button>`:""}
+    ${mode==="up"?`<p class="small muted" style="margin-top:12px">After you sign in, you'll get a recovery code. Save it: it's how you get back in if you forget your password.</p>`:""}</div>`;
+    if($("#au-fg"))$("#au-fg").onclick=()=>{mode="reset";draw()};
     const msg=t=>{$("#au-msg").textContent=t};
     $("#au-sw").onclick=()=>{mode=mode==="in"?"up":"in";draw()};
     const go=async()=>{
       const u=$("#au-u").value.trim().toLowerCase(),pw=$("#au-p").value;
       if(!/^[a-z0-9._-]{3,24}$/.test(u))return msg("Username: 3–24 letters, numbers, dots, dashes or underscores.");
       if(pw.length<6)return msg("Password needs at least 6 characters.");
-      if(mode==="up"&&pw!==$("#au-p2").value)return msg("The two passwords don't match.");
+      if(mode!=="in"&&pw!==$("#au-p2").value)return msg("The two passwords don't match.");
       const b=$("#au-go");b.disabled=true;b.textContent="One moment…";msg("");
       try{
+        if(mode==="reset"){
+          const {data,error}=await sb.rpc("reset_password",{p_username:u,p_code:$("#au-c").value,p_new:pw});
+          if(error)throw error;
+          if(!data){b.disabled=false;b.textContent="Reset password";return msg("That didn't work. Check the username and code. After 5 wrong tries it locks for an hour.")}
+          const r=await sb.auth.signInWithPassword({email:uemail(u),password:pw});if(r.error)throw r.error;
+          try{localStorage.removeItem("truzt-rec-snooze")}catch(e){}location.reload();return}
         if(mode==="up"){
           const {data,error}=await sb.auth.signUp({email:uemail(u),password:pw,options:{data:{username:u,name:($("#au-n").value||"").trim()}}});
           if(error)throw error;
@@ -893,7 +902,7 @@ function signInSheet(sb){
       }catch(e){
         const m=String(e&&e.message||e);
         msg(m==="NOCONFIRM"?"Account made, but the app owner needs to switch off “Confirm email” in Supabase.":/already|registered/i.test(m)?"That username is taken. Try another.":/invalid login/i.test(m)?"Wrong username or password.":/rate|too many/i.test(m)?"Too many tries. Wait a minute and try again.":m);
-        b.disabled=false;b.textContent=mode==="in"?"Sign in":"Create account";
+        b.disabled=false;b.textContent=mode==="in"?"Sign in":mode==="reset"?"Reset password":"Create account";
       }
     };
     $("#au-go").onclick=go;o.querySelectorAll("input").forEach(i=>i.addEventListener("keydown",e=>{if(e.key==="Enter")go()}));
@@ -944,7 +953,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v5.5-wordstudy",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v5.6-recovery",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -2243,8 +2252,37 @@ function viewMore(){
   const items=[["search","book","Search everything","Find anything you've written"],["walk","mtn","My Walk","Daily check-in and recovery plan"],["altars","altar","Altars","Remember His faithfulness"],["heart","heart","Hidden in My Heart","Scripture memory"],["vision","compass","The Vision","Life direction"],["archive","archive","The Archive","Study library"],["sunday","sun","Sunday Reflection","Weekly sermon notes"],["stewardship","coin","Stewardship","Tithes and offerings"],["fellowship","people","Fellowship","People and follow-ups"],["settings","gear","Settings","Your name, backup and storage"],["feedback","chat","Send feedback","Tell me what to fix or add"]];
   return `<div class="pagehead"><h1>More</h1></div><div class="list">${items.map(([g,i,t,s])=>`<button class="row" ${g==="feedback"?'data-act="feedback"':`data-go="${g}"`}><span class="ph" style="margin:0"><span class="ic">${pic(i)}</span></span><div class="main"><div class="t">${t}</div><div class="s">${s}</div></div>${ic("chev")}</button>`).join("")}</div>`;
 }
+const REC_ALPHA="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+function recGen(){const a=new Uint32Array(12);crypto.getRandomValues(a);const c=[...a].map(x=>REC_ALPHA[x%REC_ALPHA.length]).join("");return c.slice(0,4)+"-"+c.slice(4,8)+"-"+c.slice(8)}
+function recoverySheet(intro){
+  openSheet("Account recovery",`<p class="muted" style="line-height:1.55;margin:0 0 12px">${intro?"Truzt has no email, so if you forget your password the only way back in is a recovery code. ":""}Make a code, then keep it somewhere safe, like a password manager, a note, or a screenshot in a private album. Making a new code replaces the old one.</p>
+   <div id="rc-out"></div><button class="btn primary block" id="rc-go">Create my recovery code</button><button class="btn block" id="rc-later" style="margin-top:8px">${intro?"Later":"Close"}</button>`,s=>{
+    s.querySelector("#rc-later").onclick=()=>{if(intro){try{localStorage.setItem("truzt-rec-snooze",String(Date.now()))}catch(e){}}closeSheet()};
+    s.querySelector("#rc-go").onclick=async()=>{const code=recGen(),b=s.querySelector("#rc-go");b.disabled=true;
+      try{const {error}=await Store.sb.rpc("set_recovery_code",{p_code:code});if(error)throw error}catch(e){b.disabled=false;toast("Couldn't save the code. Check your connection.");return}
+      s.querySelector("#rc-out").innerHTML=`<div class="howtip" style="text-align:center"><div class="small muted">Your recovery code</div><div style="font:600 26px/1.3 var(--sans);letter-spacing:.08em;color:var(--gold);margin:6px 0">${code}</div><div class="small">Shown only once. Save it now.</div></div><button class="btn gold block" id="rc-copy" style="margin:8px 0">Copy code</button>`;
+      s.querySelector("#rc-copy").onclick=async()=>{try{await navigator.clipboard.writeText(code);toast("Copied")}catch(e){toast("Copying isn't allowed here. Write it down.")}};
+      b.textContent="I saved it";b.disabled=false;b.onclick=()=>{recHas=true;closeSheet();toast("Recovery code saved")};s.querySelector("#rc-later").remove()}})}
+let recHas=null;
+async function recCheck(n){
+  if(!(Store.mode==="supabase"&&Store.sb))return;
+  try{if(recHas===null){const {data,error}=await Store.sb.rpc("has_recovery");if(error)return;recHas=!!data}
+    const sn=+(localStorage.getItem("truzt-rec-snooze")||0);
+    if(recHas||Date.now()-sn<2*864e5)return;
+    if(sheetEl){if((n||0)<12)setTimeout(()=>recCheck((n||0)+1),6000);return}
+    recoverySheet(true)}catch(e){}}
+function deleteAccountSheet(){
+  openSheet("Delete my account",`<p style="line-height:1.55;margin:0 0 10px">This permanently deletes your login and everything in Truzt: your notes, prayers, studies, posts, messages and profile. It can't be undone.</p><p class="small muted" style="margin:0 0 12px">Tip: tap “Download backup file” in Settings first if you want a copy.</p>
+   <div class="field"><label for="da-t">Type DELETE to confirm</label><input id="da-t" autocapitalize="characters" autocomplete="off"></div><button class="btn danger block" id="da-go" disabled>Delete everything</button>`,s=>{
+    const t=s.querySelector("#da-t"),g=s.querySelector("#da-go");t.addEventListener("input",()=>{g.disabled=t.value.trim()!=="DELETE"});
+    g.onclick=async()=>{g.disabled=true;g.textContent="Deleting…";
+      try{const {error}=await Store.sb.rpc("delete_my_account");if(error)throw error;
+        try{localStorage.clear()}catch(e){}try{await Store.sb.auth.signOut()}catch(e){}location.reload()}
+      catch(e){g.disabled=false;g.textContent="Delete everything";toast("Couldn't delete. Check your connection and try again.")}}})}
 function accountBlock(){
-  if(Store.mode==="supabase"&&Store.account)return `<p class="muted" style="margin-bottom:12px">Signed in as <b style="color:var(--ink)">${esc(Store.account.username)}</b>. Your entries are private to your account.</p><div class="two"><button class="btn" id="st-pw">Change password</button><button class="btn" id="st-out">Sign out</button></div>`;
+  if(Store.mode==="supabase"&&Store.account)return `<p class="muted" style="margin-bottom:12px">Signed in as <b style="color:var(--ink)">${esc(Store.account.username)}</b>. Your entries are private to your account.</p><div class="two"><button class="btn" id="st-pw">Change password</button><button class="btn" id="st-out">Sign out</button></div>
+   <div class="label" style="margin:16px 0 6px">Account recovery</div><p class="small muted" style="margin:0 0 8px;line-height:1.5">${recHas===false?"You haven't saved a recovery code yet. Without one, a forgotten password can't be reset.":recHas?"A recovery code is saved for this account. You can replace it any time.":"A recovery code lets you reset a forgotten password."}</p><button class="btn gold block" id="st-rec">${recHas?"Replace my recovery code":"Create a recovery code"}</button>
+   <button class="btn danger block" id="st-del" style="margin-top:14px">Delete my account</button>`;
   if(Store.mode==="claude")return `<p class="muted">Signed in with your Claude account. Your entries are private: anyone else who opens this page gets their own empty Truzt, and can't see yours.</p><p class="small muted" style="margin-top:10px">To give a friend their own login here, share this artifact with them with edit access (they need a Claude account). For separate logins by email, use the free GitHub + Supabase version (see the README).</p>`;
   return `<p class="muted">Not signed in. Entries are saved on this device only.</p>`;
 }
@@ -2866,6 +2904,8 @@ function render(){
   if(route==="settings"){
     document.querySelectorAll("button[data-theme-pick]").forEach(b=>b.onclick=()=>{Store.put("settings",{...settings(),theme:b.dataset.themePick});applySkin();render();toast({dark:"Dark theme",light:"Light theme",auto:"Matching your device"}[b.dataset.themePick])});
     if($("#st-pw"))$("#st-pw").onclick=()=>openSheet("Change password",`<div class="field"><label for="cp1">New password</label><input id="cp1" type="password" autocomplete="new-password"></div><div class="field"><label for="cp2">Confirm new password</label><input id="cp2" type="password" autocomplete="new-password"></div><p class="small" id="cp-m" style="color:#ffb3ae;min-height:18px;margin-bottom:8px"></p><button class="btn primary block" id="cp-go">Save new password</button>`,()=>{$("#cp-go").onclick=async()=>{const a=$("#cp1").value;if(a.length<6){$("#cp-m").textContent="At least 6 characters.";return}if(a!==$("#cp2").value){$("#cp-m").textContent="The two passwords don't match.";return}try{await Store.account.changePassword(a);closeSheet();toast("Password changed")}catch(e){$("#cp-m").textContent=String(e.message||e)}}});
+    if($("#st-rec"))$("#st-rec").onclick=()=>recoverySheet(false);
+    if($("#st-del"))$("#st-del").onclick=deleteAccountSheet;
     if($("#st-out"))$("#st-out").onclick=async()=>{if(await confirmBox("Sign out of Truzt on this device?","Sign out"))Store.account.signOut()};
     $("#st-save").onclick=()=>{Store.put("settings",{...settings(),name:$("#st-n").value.trim()});toast("Saved")};
     $("#st-exp").onclick=async()=>{const txt=JSON.stringify({app:"truzt",version:1,exportedAt:new Date().toISOString(),data:Store.data});try{await navigator.clipboard.writeText(txt);toast("Backup copied — paste it somewhere safe")}catch(e){openSheet("Your backup",`<p class="small muted" style="margin-bottom:10px">Select all and copy this text.</p><textarea readonly style="min-height:240px;font-size:12px">${esc(txt)}</textarea>`)}};
@@ -2944,7 +2984,7 @@ $("#splashArt").innerHTML=`<img class="logo" src="images/logo.jpg" alt="Truzt">`
 render();
 const sp=$("#splash"), hide=()=>{sp.style.opacity=0;setTimeout(()=>sp.remove(),800)};
 sp.addEventListener("click",hide);setTimeout(hide,matchMedia("(prefers-reduced-motion:reduce)").matches?400:1800);
-Store.connect().then(()=>{applySkin();if(!sheetEl)render();if(cirOK())setTimeout(comInit,1500);
+Store.connect().then(()=>{setTimeout(recCheck,3500);applySkin();if(!sheetEl)render();if(cirOK())setTimeout(comInit,1500);
   const fresh=!settings().toured&&!Store.all("verses").length&&!Store.all("prayers").length&&!Store.all("altars").length;
   if(fresh&&!sheetEl)setTimeout(()=>tourSheet(0),1300);else{if(!settings().toured)tourDone();setTimeout(morningPopup,1200)}});
 setTimeout(loadKJV,300);

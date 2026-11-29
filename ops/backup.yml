@@ -1,0 +1,52 @@
+# Free nightly backup of the whole Truzt database, encrypted, saved to a PRIVATE repo.
+# One-time setup is in BACKUPS.md. Without the three secrets this job skips itself.
+name: Nightly encrypted backup
+on:
+  schedule:
+    - cron: "41 8 * * *"
+  workflow_dispatch:
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env:
+      DB_URL: ${{ secrets.DB_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      BACKUP_REPO_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
+    steps:
+      - name: Check setup
+        id: chk
+        run: |
+          if [ -z "$DB_URL" ] || [ -z "$BACKUP_PASSPHRASE" ] || [ -z "$BACKUP_REPO_TOKEN" ]; then
+            echo "Backup secrets are not set yet. See BACKUPS.md. Skipping."; echo "go=no" >> "$GITHUB_OUTPUT"
+          else echo "go=yes" >> "$GITHUB_OUTPUT"; fi
+      - name: Install Postgres 17 client
+        if: steps.chk.outputs.go == 'yes'
+        run: |
+          sudo sh -c 'echo "deb http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list'
+          wget -qO- https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo tee /etc/apt/trusted.gpg.d/pgdg.asc >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17
+      - name: Dump and encrypt
+        if: steps.chk.outputs.go == 'yes'
+        run: |
+          set -euo pipefail
+          D=$(date -u +%F)
+          {
+            echo "-- Truzt backup $D"
+            pg_dump "$DB_URL" --schema-only --no-owner --no-privileges --schema=public
+            pg_dump "$DB_URL" --data-only --no-owner --schema=public --disable-triggers
+            pg_dump "$DB_URL" --data-only --no-owner --table=auth.users --disable-triggers
+          } | gzip -9 > "truzt-$D.sql.gz"
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" --symmetric --cipher-algo AES256 -o "truzt-$D.sql.gz.gpg" "truzt-$D.sql.gz"
+          rm "truzt-$D.sql.gz"
+          ls -la
+          echo "FILE=truzt-$D.sql.gz.gpg" >> "$GITHUB_ENV"
+      - name: Save to the private backups repo
+        if: steps.chk.outputs.go == 'yes'
+        run: |
+          set -euo pipefail
+          git clone --depth 1 "https://x-access-token:${BACKUP_REPO_TOKEN}@github.com/${{ github.repository_owner }}/truzt-backups.git" repo
+          mkdir -p repo/nightly && cp "$FILE" repo/nightly/
+          (cd repo/nightly && ls -1 truzt-*.gpg | sort | head -n -30 | xargs -r rm -f)
+          cd repo && git add -A
+          git -c user.name="Truzt Backup" -c user.email="backup@users.noreply.github.com" commit -m "Backup $(date -u +%F)" || echo "Nothing new"
+          git push
