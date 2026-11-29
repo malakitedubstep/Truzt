@@ -626,6 +626,16 @@ html{background:#080a0d}
 .cmt{padding:12px 0;border-top:1px solid var(--line)}.cmt:first-child{border-top:0;padding-top:0}
 .cmthead{display:flex;align-items:center;gap:10px}.cmtact{display:flex;gap:16px}
 .btn.enc{min-height:40px;padding:0 14px;font-size:14px}.btn.enc svg{width:16px;height:16px}
+.streakchip{display:inline-flex;align-items:center;gap:6px;margin-top:10px;min-height:34px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--muted);font:600 13px var(--display)}
+.streakchip svg.i{width:16px;height:16px}.streakchip b{font-size:14px;color:var(--ink)}
+.streakchip.on{border-color:var(--line2);color:var(--goldtext);background:linear-gradient(180deg,rgba(198,172,112,.16),rgba(198,172,112,.05))}.streakchip.on svg.i{color:var(--goldtext)}
+.stgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stt{display:flex;flex-direction:column;align-items:center;gap:2px;padding:14px 6px;border:1px solid var(--line2);border-radius:var(--r);background:linear-gradient(165deg,rgba(198,172,112,.10),rgba(198,172,112,.02))}
+.stt svg.i{width:22px;height:22px;color:var(--goldtext)}.stt b{font:700 28px var(--display);color:var(--ink);line-height:1.1;margin-top:4px}.stt small{color:var(--muted);font-size:12px;text-align:center}
+.sdh,.sdg{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;row-gap:4px}.sdh span{font:600 12px var(--display);color:var(--muted);padding:4px 0}
+.sd{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;height:46px;border-radius:12px;color:var(--ink);font:600 13px var(--display)}
+.sd svg.i{width:18px;height:18px;color:var(--goldtext)}.sd i{width:5px;height:5px;border-radius:50%;background:var(--line);margin:6px 0}
+.sd.on{background:rgba(198,172,112,.10)}.sd.today{box-shadow:inset 0 0 0 1.5px var(--gold)}.sd.fut{opacity:.4}
 </style>
 </head>
 <body>
@@ -888,7 +898,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v4.9-encourage",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v5.0-streak",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -915,7 +925,7 @@ function viewHome(){
   const todayRef=Store.get("reflections",today()), done=todayRef?REFLECT_Q.filter(([k])=>todayRef[k]).length:0;
   return `<div class="home">
   <section class="hero">
-    <div class="txt"><h1>${greeting()}, ${esc(s.name||"friend")}.</h1><p class="date">${new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"})}</p></div></section>
+    <div class="txt"><h1>${greeting()}, ${esc(s.name||"friend")}.</h1><p class="date">${new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"})}</p>${streakChip()}</div></section>
 
   ${nextStepCard()}
   <section class="panel verse-card" aria-labelledby="h-scr">
@@ -1168,11 +1178,33 @@ const activePlan=()=>{const id=settings().activePlan;return id&&PLANS.find(p=>p.
 const planDay=pl=>{const days=planDays(pl.id);const i=days.findIndex(d=>!d.every(k=>pl.read[k]));return i<0?days.length:i};
 function rangeLabel(list){const g=[];list.forEach(k=>{const i=k.lastIndexOf(" "),b=k.slice(0,i),c=+k.slice(i+1);const l=g[g.length-1];if(l&&l.b===b&&l.e===c-1)l.e=c;else g.push({b,s:c,e:c})});
   return g.map(x=>`${x.b} ${x.s}${x.e>x.s?"–"+x.e:""}`).join("; ")}
+
+/* ---- Word streak: days you marked a chapter as read ---- */
+function wordLog(){const t=today(),doc=Store.get("settings","wordlog")||{id:"wordlog",days:[]};const has=Store.all("reading").some(d=>Object.values(d.chapters||{}).includes(t));const days=new Set(doc.days||[]);if(has)days.add(t);else days.delete(t);Store.put("settings",{id:"wordlog",days:[...days].sort()})}
+function wordDays(){const set=new Set(((Store.get("settings","wordlog")||{}).days)||[]);Store.all("reading").forEach(d=>Object.values(d.chapters||{}).forEach(v=>{if(typeof v==="string"&&/^\d{4}-\d\d-\d\d$/.test(v))set.add(v)}));return set}
+function streakStats(){const set=wordDays(),t=today(),arr=[...set].sort();let cur=0,d=set.has(t)?t:addD(t,-1);while(set.has(d)){cur++;d=addD(d,-1)}
+  let best=0,run=0,prev=null;arr.forEach(x=>{run=prev&&addD(prev,1)===x?run+1:1;if(run>best)best=run;prev=x});return{cur,best,total:set.size,set,today:set.has(t)}}
+let streakM=null;
+function streakSheet(){const st=streakStats();if(!streakM)streakM=monthKey();
+  const [y,m]=streakM.split("-").map(Number),first=new Date(y,m-1,1).getDay(),dim=new Date(y,m,0).getDate(),t=today();
+  const label=new Date(y,m-1,1).toLocaleDateString(undefined,{month:"long",year:"numeric"});
+  let cells="";for(let i=0;i<first;i++)cells+=`<span></span>`;
+  for(let d=1;d<=dim;d++){const k=`${y}-${String(m).padStart(2,"0")}-${String(d).padStart(2,"0")}`,on=st.set.has(k);cells+=`<div class="sd ${on?"on":""} ${k===t?"today":""} ${k>t?"fut":""}"><span>${d}</span>${on?ic("flame"):`<i></i>`}</div>`}
+  const msg=st.today?"You were in the Word today. Well done.":st.cur?`Read a chapter today to keep your ${st.cur}-day streak going.`:"Read a chapter today to start your streak.";
+  openSheet("Your time in the Word",`<div class="stgrid"><div class="stt"><svg class="i"><use href="#i-flame"/></svg><b>${st.cur}</b><small>Current streak</small></div><div class="stt"><svg class="i"><use href="#i-mtn"/></svg><b>${st.best}</b><small>Best streak</small></div><div class="stt"><svg class="i"><use href="#i-book"/></svg><b>${st.total}</b><small>Days in the Word</small></div></div>
+   <div class="two" style="grid-template-columns:44px 1fr 44px;align-items:center;margin:18px 0 8px"><button class="iconbtn" id="sk-p" aria-label="Previous month">${ic("back")}</button><h3 style="text-align:center;margin:0">${label}</h3><button class="iconbtn" id="sk-n" aria-label="Next month" style="transform:scaleX(-1)">${ic("back")}</button></div>
+   <div class="scal"><div class="sdh">${["S","M","T","W","T","F","S"].map(x=>`<span>${x}</span>`).join("")}</div><div class="sdg">${cells}</div></div>
+   <p class="muted" style="text-align:center;margin:14px 0 12px">${msg}</p>
+   ${st.today?"":`<button class="btn primary block" id="sk-go">Read now</button>`}
+   <p class="small muted" style="text-align:center;margin:10px 0 0">A day counts when you mark a chapter as read in The Word.</p>`,sh=>{
+    const nav=n=>{const d=new Date(y,m-1+n,1);streakM=monthKey(d);closeSheet();setTimeout(streakSheet,30)};
+    $("#sk-p").onclick=()=>nav(-1);$("#sk-n").onclick=()=>nav(1);const g=$("#sk-go");if(g)g.onclick=()=>{closeSheet();go("word")}})}
+const streakChip=()=>{const c=streakStats().cur;return `<button class="streakchip ${c?"on":""}" data-act="streak" aria-label="Your streak in the Word">${ic("flame")}<b>${c}</b><span>${c?(c===1?"day":"days")+" in the Word":"Start your streak"}</span></button>`};
 function markChapter(b,c,on){
   const d=readDoc(b);d.chapters={...d.chapters};d.prev={...(d.prev||{})};
   if(on){if(d.chapters[c]&&d.chapters[c]!==today())d.prev[c]=d.chapters[c];d.chapters[c]=today()}
   else{if(d.prev[c])d.chapters[c]=d.prev[c];else delete d.chapters[c];delete d.prev[c]}
-  Store.put("reading",d);
+  Store.put("reading",d);wordLog();
   const pl=activePlan(),k=chapterKey(b,c);
   if(pl&&planDays(pl.id).some(day=>day.includes(k))){const read={...pl.read};if(on)read[k]=today();else delete read[k];Store.put("plans",{...pl,read})}
 }
@@ -1434,7 +1466,7 @@ document.addEventListener("click",async e=>{
     case"rbg":{const order=["dark","sepia","light"],nx=order[(order.indexOf(r.bg||"dark")+1)%3];Store.put("settings",{...r,bg:nx});render();toast({dark:"Dark page",sepia:"Sepia page",light:"Light page"}[nx]);break}
     case"rfont":{const cur=r.font||"classic";openSheet("Text style",`<p class="small muted" style="margin:0 0 12px">Pick the look that is easiest to read. This applies to the Bible reader.</p>${RFONTS.map(([k,n,d])=>`<button class="row rfopt ${k===cur?"on":""}" data-font="${k}"><div class="main"><div class="t" style="font:600 16px var(--display)">${n} <span class="small muted" style="font-weight:500">${d}</span></div><div class="rfs rf-${k}">In the beginning God created the heaven and the earth.</div></div>${k===cur?ic("check"):""}</button>`).join("")}`,s=>{s.querySelectorAll("[data-font]").forEach(x=>x.onclick=()=>{Store.put("settings",{...readerState(),font:x.dataset.font});closeSheet();render()})});break}
     case"fs-":case"fs+":Store.put("settings",{...r,size:Math.min(28,Math.max(16,(r.size||20)+(b.dataset.act==="fs+"?2:-2)))});render();break;
-    case"markRead":{const on=readDoc(r.book).chapters[r.ch]!==today();markChapter(r.book,r.ch,on);if(on){const pl=activePlan();toast(pl&&planCtx&&planDay(pl)>=planDays(pl.id).length?"Plan complete — praise God!":"Marked as read")}render();break}
+    case"markRead":{const on=readDoc(r.book).chapters[r.ch]!==today();markChapter(r.book,r.ch,on);if(on){const pl=activePlan();{const c=streakStats().cur,ms=[3,7,14,21,30,50,75,100,150,200,365].includes(c);toast(pl&&planCtx&&planDay(pl)>=planDays(pl.id).length?"Plan complete — praise God!":ms?`${c} days in the Word. Keep going!`:c>1?`Marked as read · ${c}-day streak`:"Marked as read")}}render();break}
     case"noteChapter":noteSheet(null,{refs:[`${r.book} ${r.ch}`]});break;
     case"newNote":noteSheet();break;
     case"noteVerse":noteSheet(null,{refs:[todaysVerse().ref]});break;
@@ -2545,6 +2577,7 @@ document.addEventListener("click",e=>{
   const act=e.target.closest("[data-act]");if(!act)return;
   const tv=todaysVerse();
   switch(act.dataset.act){
+    case"streak":streakM=null;streakSheet();break;
     case"saveSermon":archiveSheet(null,{quick:true});break;
     case"reflect":reflectSheet();break;
     case"addPrayer":prayerSheet();break;
