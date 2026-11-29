@@ -717,6 +717,8 @@ body{font-family:var(--sans);letter-spacing:0}
 .remwhy{border:1px solid var(--line2);border-radius:14px;padding:12px 14px;margin-bottom:10px;background:rgba(198,172,112,.07)}.remwhy p{margin:4px 0 6px;font-size:16px;line-height:1.5}
 
 .fbr.seen{opacity:.6}
+
+.addpr{margin:0 0 12px}.btn.addpill{min-height:36px;padding:6px 14px;font-size:14px;border-color:var(--line2);color:var(--gold)}
 </style>
 </head>
 <body>
@@ -1020,7 +1022,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v7.1-fbinbox",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v7.2-addpr",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -1077,7 +1079,7 @@ function viewHome(){
   </section>
 
   <section class="panel" aria-labelledby="h-p">
-    <div class="ph"><span class="ic">${pic("flame")}</span><div class="grow"><h2 id="h-p">Today's Prayer Points</h2></div><button class="iconbtn" data-act="addPrayer" aria-label="Add prayer request">${ic("plus")}</button></div>
+    <div class="ph"><span class="ic">${pic("flame")}</span><div class="grow"><h2 id="h-p">Today's Prayer Points</h2></div><button class="btn addpill" data-act="addPrayer">${ic("plus")}Add</button></div>
     ${tp.length?`<div class="list">${tp.map(prayerRow).join("")}</div>`:`<div class="empty">${activePrayers().length?"No prayer points chosen for today yet.":"Your prayer list is empty. Add the first request you want to bring before God."}</div>`}
     <div class="actions">${prayables().some(x=>!x.answered)?`<button class="btn primary" data-act="ptime">${ic("flame")}Prayer time</button>`:""}${activePrayers().length?`<button class="btn" data-act="choosePrayers">${ic("check")}Choose for today</button>`:""}<button class="btn" data-act="addPrayer">${ic("plus")}Add request</button></div>
   </section>
@@ -2469,7 +2471,7 @@ function viewPrayer(){
   const all=Store.all("prayers");
   const list=all.filter(p=>prayerTab==="answered"?p.status==="answered":p.status!=="answered").filter(p=>prayerCat==="All"||p.category===prayerCat)
     .sort((a,b)=>prayerTab==="answered"?(b.answeredAt||"").localeCompare(a.answeredAt||""):(b.createdAt||"").localeCompare(a.createdAt||""));
-  const segs=`<div class="segs">${[["pray","Pray"],["requests","My list"],["circles","Circles"],["church","Church"],["answered","Answered"]].map(([k,t])=>`<button class="seg ${prayerTab===k?"on":""}" data-ptab="${k}">${t}</button>`).join("")}</div>`;
+  const segs=`<button class="btn primary block addpr" data-act="addPrayer">${ic("plus")}Add a prayer request</button><div class="segs">${[["pray","Pray"],["requests","My list"],["circles","Circles"],["church","Church"],["answered","Answered"]].map(([k,t])=>`<button class="seg ${prayerTab===k?"on":""}" data-ptab="${k}">${t}</button>`).join("")}</div>`;
   if(prayerTab==="pray")return band("mountains","Prayer","“Pray without ceasing.”","","1 Thessalonians 5:17")+segs+viewPray();
   if(prayerTab==="church")return band("mountains","Prayer","“…pray one for another…”","","James 5:16")+segs+viewChurch();
   if(prayerTab==="circles")return band("mountains","Prayer","“Bear ye one another's burdens…”","","Galatians 6:2")+segs+viewCircles();
@@ -2477,7 +2479,7 @@ function viewPrayer(){
   <div class="segs">${["All",...CATS].map(c=>`<button class="seg ${prayerCat===c?"on":""}" data-pcat="${c}" style="min-height:34px;font-size:13px">${c}</button>`).join("")}</div>
   ${prayerTab==="requests"&&prayerCat==="Church"&&clLists().length?`<button class="row" data-ptab="church" style="margin-bottom:8px"><span class="ph" style="margin:0"><span class="ic">${pic("people")}</span></span><div class="main"><div class="t">Church prayer list</div><div class="s">${clLists()[0].sections.reduce((a,x)=>a+x.items.length,0)} requests · ${clLists()[0].listDate?fmt(clLists()[0].listDate):""}</div></div>${ic("chev")}</button>`:""}
   ${prayerTab==="answered"?answeredHistory(list.concat(churchAnswered())):list.length?`<div class="list">${list.map(prayerRow).join("")}</div>`:`<div class="empty">No requests here yet.</div>`}
-  ${prayerTab==="answered"?"":`<button class="btn primary block" data-act="addPrayer" style="margin-top:16px">${ic("plus")}Add prayer request</button>`}`;
+  `;
 }
 let altarQ="";
 function viewAltars(){
