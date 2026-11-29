@@ -715,6 +715,8 @@ body{font-family:var(--sans);letter-spacing:0}
 .reason{font-size:18px;line-height:1.65;color:var(--ink)}.reason.clamp{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
 .panel.exp{border-color:var(--line2)}
 .remwhy{border:1px solid var(--line2);border-radius:14px;padding:12px 14px;margin-bottom:10px;background:rgba(198,172,112,.07)}.remwhy p{margin:4px 0 6px;font-size:16px;line-height:1.5}
+
+.fbr.seen{opacity:.6}
 </style>
 </head>
 <body>
@@ -1018,7 +1020,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v7.0-tour",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v7.1-fbinbox",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -2428,7 +2430,7 @@ function notifItems(){
   const dis=notifState().dismissed||{};return items.filter(i=>dis[i.k]!==t);
 }
 function fmtTime(t){const [h,m]=String(t).split(":").map(Number);if(isNaN(h))return t;const d=new Date();d.setHours(h,m||0,0,0);return d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}
-function updateBell(){const b=$("#bellBadge");if(!b)return;const n=notifItems().length+ACT.items.length;b.hidden=!n;b.textContent=n>9?"9+":String(n)}
+function updateBell(){const b=$("#bellBadge");if(!b)return;const n=notifItems().length+ACT.items.length+(typeof isAdmin!=="undefined"&&isAdmin?fbN+helpN:0);b.hidden=!n;b.textContent=n>9?"9+":String(n)}
 function dismissNotif(keys){const st=notifState();const dis={...(st.dismissed||{})};const t=today();for(const k in dis)if(dis[k]!==t)delete dis[k];keys.forEach(k=>dis[k]=t);Store.put("settings",{...st,dismissed:dis})}
 const ACT={items:[],last:0};
 const actTitle=a=>a.kind==="lift"?`${a.n} ${Number(a.n)===1?"person":"people"} lifted up your prayer request`:a.kind==="comment"?(Number(a.n)===1?`${a.who||"Someone"} encouraged your prayer request`:`${a.n} new encouragements on your prayer request`):`${a.who||"Someone"} sent you a friend request`;
@@ -2438,12 +2440,13 @@ async function actLoad(force){if(!cirOK())return;if(!force&&Date.now()-ACT.last<
 function actSeen(){Store.put("settings",{id:"actseen",t:new Date().toISOString()});ACT.items=ACT.items.filter(a=>a.kind==="friend");updateBell()}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)actLoad(true)});setInterval(()=>{if(!document.hidden)actLoad(true)},180000);
 function notifSheet(){
-  const items=notifItems(),acts=ACT.items.slice();
+  const items=notifItems(),acts=ACT.items.slice(),own=isAdmin&&(fbN||helpN)?`<div class="label" style="margin:0 0 8px">App owner</div><div class="list" style="margin-bottom:14px">${fbN?`<button class="row nrow" id="n-fb"><span class="ph" style="margin:0"><span class="ic">${pic("chat")}</span></span><div class="main"><div class="t">${fbN} new feedback</div><div class="s">From your testers</div></div>${ic("chev")}</button>`:""}${helpN?`<button class="row nrow" id="n-help"><span class="ph" style="margin:0"><span class="ic">${pic("user")}</span></span><div class="main"><div class="t">${helpN} ${helpN===1?"person needs":"people need"} help signing in</div><div class="s">Help requests</div></div>${ic("chev")}</button>`:""}</div>`:"";
   const actHtml=acts.length?`<div class="label" style="margin:0 0 8px">Community</div><div class="list" style="margin-bottom:14px">${acts.map(a=>`<button class="row nrow" data-ago="${a.kind==="friend"?"friends":"feed"}"><span class="ph" style="margin:0"><span class="ic">${pic(a.kind==="friend"?"people":a.kind==="comment"?"pen":"heart")}</span></span><div class="main"><div class="t">${esc(actTitle(a))}</div>${a.body?`<div class="s">${esc(a.body)}</div>`:""}</div>${ic("chev")}</button>`).join("")}</div>`:"";
   const rem=items.length?`${acts.length?`<div class="label" style="margin:0 0 8px">Reminders</div>`:""}<div class="list">${items.map(i=>`<div class="row nrow"><span class="ph" style="margin:0"><span class="ic">${pic(i.icon)}</span></span><button class="main" ${i.open} style="background:none;border:0;text-align:left;padding:0"><div class="t">${esc(i.title)}</div><div class="s">${esc(i.sub)}</div></button><button class="iconbtn" data-ndis="${esc(i.k)}" aria-label="Dismiss for today">${ic("x")}</button></div>`).join("")}</div><button class="btn ghost" id="n-all" style="margin-top:12px">Dismiss all for today</button>`:"";
-  openSheet("Today",(acts.length||items.length)?`<p class="small muted" style="margin-bottom:12px">${new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"})}</p>${actHtml}${rem}`
+  openSheet("Today",(own||acts.length||items.length)?`<p class="small muted" style="margin-bottom:12px">${new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"})}</p>${own}${actHtml}${rem}`
     :`<div class="empty">Nothing waiting right now. Reminders you set on prayer requests, and activity on your prayer requests, will show here.</div>`,s=>{
     s.querySelectorAll("[data-ndis]").forEach(b=>b.onclick=()=>{dismissNotif([b.dataset.ndis]);closeSheet(true);notifSheet()});
+    const nf=s.querySelector("#n-fb");if(nf)nf.onclick=()=>{closeSheet(true);fbSheet(false)};const nh=s.querySelector("#n-help");if(nh)nh.onclick=()=>{closeSheet(true);helpSheet()};
     s.querySelectorAll("[data-ago]").forEach(b=>b.onclick=()=>{COM.tab=b.dataset.ago;COM.chat=null;COM.fLoaded=false;closeSheet();go("community")});
     const a=s.querySelector("#n-all");if(a)a.onclick=()=>{dismissNotif(items.map(i=>i.k));closeSheet()};
     s.querySelectorAll("[data-prayer],[data-act]").forEach(b=>b.addEventListener("click",()=>{if(sheetEl===s){const pid=b.dataset.prayer;closeSheet(true);if(pid)prayerSheet(pid)}},{capture:true}));
@@ -2626,8 +2629,23 @@ async function usageSheet(){let rows=[];try{const {data,error}=await Store.sb.rp
   const tot=rows.reduce((a,r)=>a+(+r.total_bytes||0),0),mx=Math.max(1,...rows.map(r=>+r.total_bytes||0));
   openSheet("Storage by person",`<p class="wssum" style="margin:0 0 4px"><b>${fmtBytes(tot)}</b> across ${rows.length} account${rows.length===1?"":"s"}</p><p class="small muted" style="margin:0 0 12px">The free database holds about 500 MB. Files and photos are usually most of it.</p>
    <div class="list">${rows.map(r=>`<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><div class="t">${esc(r.username)}</div><b>${fmtBytes(+r.total_bytes||0)}</b></div><div class="tbar sm"><div class="bar"><span style="width:${Math.round((+r.total_bytes||0)/mx*100)}%"></span></div></div><div class="small muted" style="margin-top:4px">Files ${fmtBytes(+r.file_bytes||0)} · ${r.items} items${r.last_active?` · active ${fmt(String(r.last_active).slice(0,10))}`:""}</div></div>`).join("")}</div>`)}
-let isAdmin=false,helpN=0;
-async function adminCheck(){try{const {data}=await Store.sb.rpc("is_admin");isAdmin=!!data;if(!isAdmin)return;const r=await Store.sb.rpc("admin_help_list");helpN=(r.data||[]).length;if(helpN){toast(`${helpN} ${helpN===1?"person needs":"people need"} help signing in. See Settings.`)}if(route==="settings"&&!sheetEl)render()}catch(e){}}
+var isAdmin=false,helpN=0,fbN=0;
+const FBL={bug:"Something's broken",idea:"Idea",confusing:"Confusing",love:"Loves it"};
+async function fbSheet(all){let rows=[];try{const {data,error}=await Store.sb.rpc("admin_feedback",{p_all:!!all});if(error)throw error;rows=data||[]}catch(e){return toast("The feedback inbox isn't set up yet.")}
+  if(!all)fbN=rows.length;
+  openSheet("Feedback",`<div class="segs" style="margin-bottom:12px"><button class="seg ${all?"":"on"}" id="fb-new">New${!all&&rows.length?` · ${rows.length}`:""}</button><button class="seg ${all?"on":""}" id="fb-all">All</button></div>
+   ${rows.length?`${!all?`<button class="btn block" id="fb-allread" style="margin-bottom:12px">${ic("check")}Mark all as read</button>`:""}<div class="list">${rows.map(r=>`<div class="row fbr${r.seen?" seen":""}" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span class="chip ${r.category==="bug"?"gold":""}">${esc(FBL[r.category]||r.category||"Feedback")}</span><span class="small muted">${fmt(String(r.created_at).slice(0,10))}</span></div>
+     <p style="margin:8px 0;white-space:pre-wrap;line-height:1.5">${esc(r.message)}</p><div class="small muted">${esc(r.username||"Anonymous")}${r.screen?` · on ${esc(r.screen)}`:""}${r.app_version?` · ${esc(r.app_version)}`:""}</div>
+     <button class="linkbtn" data-fbs="${r.id}" data-v="${r.seen?0:1}" style="margin-top:6px">${r.seen?"Mark as unread":"Mark as read"}</button></div>`).join("")}</div>`:`<div class="empty">${all?"No feedback yet.":"You're all caught up. No new feedback."}</div>`}`,s=>{
+    s.querySelector("#fb-new").onclick=()=>fbSheet(false);s.querySelector("#fb-all").onclick=()=>fbSheet(true);
+    const mark=async(ids,v)=>{try{await Store.sb.rpc("admin_feedback_seen",{p_ids:ids,p_seen:v})}catch(e){}};
+    const ar=s.querySelector("#fb-allread");if(ar)ar.onclick=async()=>{await mark(rows.map(r=>r.id),true);fbN=0;updateBell();fbSheet(false)};
+    s.querySelectorAll("[data-fbs]").forEach(b=>b.onclick=async()=>{const v=b.dataset.v==="1";await mark([+b.dataset.fbs],v);fbN=Math.max(0,fbN+(v?-1:1));updateBell();fbSheet(all)})})}
+async function adminCheck(){try{const {data}=await Store.sb.rpc("is_admin");isAdmin=!!data;if(!isAdmin)return;
+  const [r,f]=await Promise.all([Store.sb.rpc("admin_help_list"),Store.sb.rpc("admin_feedback",{p_all:false})]);helpN=(r.data||[]).length;fbN=(f.data||[]).length;
+  const msg=[fbN?`${fbN} new feedback`:"",helpN?`${helpN} help request${helpN===1?"":"s"}`:""].filter(Boolean).join(" and ");
+  if(msg)toast(`${msg}. Tap the bell.`);updateBell();if(route==="settings"&&!sheetEl)render()}catch(e){}}
+setInterval(()=>{if(isAdmin&&document.visibilityState==="visible")Store.sb.rpc("admin_feedback",{p_all:false}).then(f=>{const n=(f.data||[]).length;if(n>fbN)toast("New feedback came in. Tap the bell.");fbN=n;updateBell()}).catch(()=>{})},180000);
 const tmpPw=()=>{const w=["grace","faith","hope","light","peace","psalm","shepherd","mercy","cross","lamb","vine","rock"],a=new Uint32Array(3);crypto.getRandomValues(a);return `${w[a[0]%w.length]}-${w[a[1]%w.length]}-${1000+a[2]%9000}`};
 async function helpSheet(){
   let rows=[];try{const {data,error}=await Store.sb.rpc("admin_help_list");if(error)throw error;rows=data||[]}catch(e){return toast("Couldn't load help requests.")}
@@ -2658,7 +2676,7 @@ function deleteAccountSheet(){
       catch(e){g.disabled=false;g.textContent="Delete everything";toast("Couldn't delete. Check your connection and try again.")}}})}
 function accountBlock(){
   if(Store.mode==="supabase"&&Store.account)return `<p class="muted" style="margin-bottom:12px">Signed in as <b style="color:var(--ink)">${esc(Store.account.username)}</b>. Your entries are private to your account.</p><div class="two"><button class="btn" id="st-pw">Change password</button><button class="btn" id="st-out">Sign out</button></div>
-   ${isAdmin?`<div class="label" style="margin:16px 0 6px">App owner</div><button class="btn ${helpN?"gold":""} block" id="st-help">Help requests${helpN?` · ${helpN}`:""}</button><button class="btn block" id="st-use" style="margin-top:8px">Storage by person</button>`:""}
+   ${isAdmin?`<div class="label" style="margin:16px 0 6px">App owner</div><button class="btn ${helpN?"gold":""} block" id="st-help">Help requests${helpN?` · ${helpN}`:""}</button><button class="btn ${fbN?"gold":""} block" id="st-fb" style="margin-top:8px">Feedback${fbN?` · ${fbN} new`:""}</button><button class="btn block" id="st-use" style="margin-top:8px">Storage by person</button>`:""}
    <div class="label" style="margin:16px 0 6px">Account recovery (optional)</div><p class="small muted" style="margin:0 0 8px;line-height:1.5">Set these up so you can reset a forgotten password yourself. If you ever get stuck, the sign-in screen also lets you ask the app owner for help.</p><div class="two"><button class="btn gold" id="st-sq">${recQ?"Change questions":"Security questions"}</button><button class="btn" id="st-rec">Recovery code</button></div>
    <button class="btn danger block" id="st-del" style="margin-top:14px">Delete my account</button>`;
   if(Store.mode==="claude")return `<p class="muted">Signed in with your Claude account. Your entries are private: anyone else who opens this page gets their own empty Truzt, and can't see yours.</p><p class="small muted" style="margin-top:10px">To give a friend their own login here, share this artifact with them with edit access (they need a Claude account). For separate logins by email, use the free GitHub + Supabase version (see the README).</p>`;
@@ -3397,6 +3415,7 @@ function render(){
     if($("#st-sq"))$("#st-sq").onclick=secQSheet;
     if($("#st-help"))$("#st-help").onclick=helpSheet;
     if($("#st-use"))$("#st-use").onclick=usageSheet;
+    if($("#st-fb"))$("#st-fb").onclick=()=>fbSheet(false);
     if($("#st-del"))$("#st-del").onclick=deleteAccountSheet;
     if($("#st-out"))$("#st-out").onclick=async()=>{if(await confirmBox("Sign out of Truzt on this device?","Sign out"))Store.account.signOut()};
     $("#st-save").onclick=()=>{Store.put("settings",{...settings(),name:$("#st-n").value.trim()});toast("Saved")};
