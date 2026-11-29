@@ -558,6 +558,55 @@ mark{background:rgba(198,172,112,.30)}
 .thm span{display:block;padding:8px 10px;font-weight:600;font-size:13px}
 @media (min-width:900px){.app{max-width:640px}.tabs .in{max-width:640px}}
 
+
+/* ===== v2.2 crafted surfaces + cross photograph ===== */
+body::before{content:"";position:fixed;inset:0;z-index:-3;background:url(images/bg-cross.jpg) 62% 22%/cover no-repeat;display:none}
+:root[data-theme=dark] body::before{display:block}
+:root[data-theme=light] body::before{display:none}
+html{background:#080a0d}
+:root[data-theme=dark] body{background:transparent!important}
+:root[data-theme=dark] body::before{content:"";position:fixed;inset:0;z-index:-3;background:url(images/bg-cross.jpg) 62% 22%/cover no-repeat;filter:saturate(.9)}
+:root[data-theme=dark] body::after{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
+ background:
+  radial-gradient(120% 60% at 80% 18%,rgba(214,150,60,.10),transparent 60%),
+  linear-gradient(180deg,rgba(9,11,14,.22) 0%,rgba(9,11,14,.58) 40%,rgba(9,11,14,.88) 100%)}
+:root[data-theme=dark] /* cards: layered glass,:root[data-theme=dark] gold-lit top edge,:root[data-theme=dark] deep soft shadow */
+.panel{
+  background:
+   radial-gradient(130% 90% at 0% 0%,rgba(198,172,112,.075),transparent 55%),
+   linear-gradient(165deg,rgba(40,44,53,.78),rgba(20,23,29,.86))!important;
+  -webkit-backdrop-filter:blur(18px) saturate(1.15);backdrop-filter:blur(18px) saturate(1.15);
+  border:1px solid transparent!important;
+  background-clip:padding-box;
+  box-shadow:inset 0 1px 0 rgba(255,236,190,.10),inset 0 -1px 0 rgba(0,0,0,.35),0 22px 38px -22px rgba(0,0,0,.85),0 2px 6px rgba(0,0,0,.25)!important;
+  position:relative}
+:root[data-theme=dark] .panel::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
+  background:linear-gradient(155deg,rgba(214,186,120,.55),rgba(255,255,255,.07) 28%,rgba(255,255,255,.04) 70%,rgba(198,172,112,.22));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+:root[data-theme=dark] /* scripture card gets the warmest light */
+.verse-card{background:
+   radial-gradient(90% 70% at 100% 0%,rgba(224,160,70,.16),transparent 62%),
+   radial-gradient(120% 90% at 0% 0%,rgba(198,172,112,.09),transparent 55%),
+   linear-gradient(165deg,rgba(44,48,57,.80),rgba(19,22,28,.88))!important}
+:root[data-theme=dark] .verse-card .vtext,:root[data-theme=dark] .verse-card blockquote{text-shadow:0 1px 18px rgba(0,0,0,.5)}
+:root[data-theme=dark] /* primary button: brushed gold */
+.btn.primary{background:linear-gradient(180deg,#dcc387 0%,#c6ac70 48%,#a98f52 100%)!important;border-color:rgba(255,238,200,.45)!important;color:#1a1408!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 8px 18px -8px rgba(198,172,112,.55),0 1px 2px rgba(0,0,0,.4)!important;text-shadow:0 1px 0 rgba(255,255,255,.25)}
+:root[data-theme=dark] .btn:not(.primary){background:rgba(255,255,255,.04)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+:root[data-theme=dark] /* pills */
+.seg.on{background:linear-gradient(180deg,rgba(198,172,112,.20),rgba(198,172,112,.07))!important;border-color:rgba(198,172,112,.5)!important;box-shadow:inset 0 1px 0 rgba(255,236,190,.15)}
+:root[data-theme=dark] .seg{background:rgba(255,255,255,.025)}
+:root[data-theme=dark] /* floating nav */
+.tabs .in{background:linear-gradient(180deg,rgba(32,36,44,.82),rgba(14,16,21,.92))!important;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);
+  border:1px solid rgba(255,255,255,.09)!important;box-shadow:inset 0 1px 0 rgba(255,236,190,.10),0 18px 36px -10px rgba(0,0,0,.85)}
+:root[data-theme=dark] .top{background:linear-gradient(rgba(9,11,14,.78) 55%,transparent)!important}
+:root[data-theme=dark] /* section rows inside Your walk */
+.panel .row,:root[data-theme=dark] .panel .tile{background:transparent}
+
+.btn.addlist{margin-left:auto;min-height:40px;padding:0 16px;border-radius:99px;font-size:14px;font-weight:700;color:var(--goldtext);border:1px solid var(--line2);background:linear-gradient(180deg,rgba(198,172,112,.16),rgba(198,172,112,.05));box-shadow:inset 0 1px 0 rgba(255,236,190,.14)}
+.btn.addlist svg{width:16px;height:16px}
+:root[data-theme=light] .btn.addlist{background:linear-gradient(180deg,rgba(140,113,56,.12),rgba(140,113,56,.04));box-shadow:none}
+.btn.addlist:active{transform:translateY(1px)}
 </style>
 </head>
 <body>
@@ -820,7 +869,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v4-profiles",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v4.1-look",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -2222,7 +2271,7 @@ function comCard(p){const name=p.anon?"Anonymous":(p.author_name||p.author_usern
     <button class="iconbtn" data-x="comMenu" data-id="${esc(p.id)}" aria-label="More options">${dots3}</button></header>
     <p class="pbody">${esc(p.body)}</p>${p.answered?`<div class="chip gold" style="margin-bottom:12px">Answered</div>`:""}
     <div class="pfoot"><button class="btn pray ${p.prayed_by_me?"on":""}" data-x="comPray" data-id="${esc(p.id)}" aria-pressed="${!!p.prayed_by_me}"><span aria-hidden="true">🙏</span>${p.prayed_by_me?"Lifted up":"Lift up"}</button>
-    <span class="small muted pcount">${n?`${n} lifted up`:"Be the first to lift this up"}</span>${p.mine?"":`<button class="linkbtn" data-x="comAdd" data-id="${esc(p.id)}">${ic("plus")}Add to my list</button>`}</div></article>`}
+    <span class="small muted pcount">${n?`${n} lifted up`:"Be the first to lift this up"}</span>${p.mine?"":`<button class="btn addlist" data-x="comAdd" data-id="${esc(p.id)}">${ic("plus")}Add to my list</button>`}</div></article>`}
 function viewCommunity(){
   const hd=band("mountains","Community","“Therefore encourage one another and build one another up.”","","1 Thessalonians 5:11");
   if(!cirOK())return hd+`<section class="panel"><div class="ph"><span class="ic">${ic("people")}</span><div class="grow"><h3>Pray with others</h3></div></div><p class="muted">Share prayer requests, pray for others, make friends and send messages. Community needs a Truzt account, so sign in to join.</p></section>`;
