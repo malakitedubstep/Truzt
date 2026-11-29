@@ -709,6 +709,12 @@ body{font-family:var(--sans);letter-spacing:0}
 .vrng{display:flex;align-items:center;gap:10px;margin:-4px 0 12px}.vrng select{width:auto;padding:8px 12px;font-size:15px}
 
 .row.arcin{display:flex;align-items:center;gap:12px;margin:0 0 10px;padding:10px 14px}.row.arcin>svg.i{color:var(--gold)}
+
+.exdots{display:flex;gap:5px;margin:0 0 4px}.exdots span{flex:1;height:4px;border-radius:4px;background:rgba(255,255,255,.12)}.exdots .d{background:rgba(198,172,112,.55)}.exdots .c{background:var(--gold)}
+.exchk{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:14px}.exchk .row{min-height:44px;padding:8px 10px;font-size:14px;align-items:center;display:flex;gap:10px}.exchk .chk,#ex-plan .chk{height:22px;align-self:center}#ex-plan{display:flex;gap:10px;align-items:center}
+.reason{font-size:18px;line-height:1.65;color:var(--ink)}.reason.clamp{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.panel.exp{border-color:var(--line2)}
+.remwhy{border:1px solid var(--line2);border-radius:14px;padding:12px 14px;margin-bottom:10px;background:rgba(198,172,112,.07)}.remwhy p{margin:4px 0 6px;font-size:16px;line-height:1.5}
 </style>
 </head>
 <body>
@@ -1012,7 +1018,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v6.8-usage",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v6.9-exam",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -2721,6 +2727,7 @@ function walkSheet(state,date){
   const [title,ref]=WS[state];
   openSheet(`${fmt(date)} · ${title}`,`
    ${state==="relapsed"?`<p class="muted" style="margin-bottom:10px">Your walk is not erased. Be honest with God, receive His grace, and take the next step. Everything you've done before is still here.</p>${scrCard("1 John 1:9")}<div style="height:8px"></div>`:""}
+   ${state!=="stayed"&&exDone()?`<div class="remwhy"><div class="label">Remember why</div><p class="serif">${esc(((exDone().a||{}).statement||"").split("\n\n").slice(0,2).join(" ").slice(0,320))}…</p><button class="linkbtn" id="wk-why">Read my reason for surrender</button></div>`:""}
    ${scrCard(ref)}<div style="height:12px"></div>
    ${state==="stayed"?"":`<div class="label" style="margin-bottom:6px">What was going on? (optional)</div><div class="segs" id="wk-t" style="flex-wrap:wrap">${WTRIG.map(t=>`<button class="seg ${sel.has(t)?"on":""}" data-t="${t}">${t}</button>`).join("")}</div>`}
    <div class="field"><label for="wk-n">${state==="stayed"?"Anything to remember about today?":"What happened? (only you see this)"}</label><textarea id="wk-n" class="serif" rows="3">${esc(ex?ex.note||"":"")}</textarea></div>
@@ -2728,12 +2735,89 @@ function walkSheet(state,date){
    <button class="btn primary block" id="wk-save">Save check-in</button>
    <div class="segs" style="margin-top:12px;flex-wrap:wrap">${Object.entries(WS).map(([k,v])=>`<button class="seg ${k===state?"on":""}" data-s="${k}">${v[0]}</button>`).join("")}</div>
    ${ex?`<button class="btn danger block" id="wk-del" style="margin-top:10px">Delete this check-in</button>`:""}`,sh=>{
+    const why=sh.querySelector("#wk-why");if(why)why.onclick=()=>{closeSheet(true);reasonSheet()};
     sh.querySelectorAll("#wk-t [data-t]").forEach(b=>b.onclick=()=>{const t=b.dataset.t;sel.has(t)?sel.delete(t):sel.add(t);b.classList.toggle("on")});
     sh.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{const keep={note:$("#wk-n").value,helped:$("#wk-h").value,triggers:[...sel]};Store.put("walk",{id:wkey(date),kind:"checkin",date,state:b.dataset.s,...keep});walkSheet(b.dataset.s,date)});
     $("#wk-save").onclick=()=>{Store.put("walk",{id:wkey(date),kind:"checkin",date,state,note:$("#wk-n").value.trim(),helped:$("#wk-h").value.trim(),triggers:state==="stayed"?[]:[...sel]});closeSheet();toast(state==="relapsed"?"Saved. His mercies are new every morning.":"Saved")};
     if($("#wk-del"))$("#wk-del").onclick=async()=>{if(await confirmBox("Delete this check-in?")){Store.del("walk",wkey(date));closeSheet()}};
   });
 }
+/* ---------- Heart examination ---------- */
+const EX_STEPS=[
+ {k:"pray",t:"Ask God to search you",r:"Psalm 139:23-24",p:"Before you begin, be still. Ask God to show you the truth about your heart, and to lead you. Write a short prayer.",f:[["pray","My prayer"]]},
+ {k:"own",t:"My life is not mine",r:"1 Corinthians 6:19-20",p:"You were bought with a price. Everything you have has been entrusted to you by God.",c:["My time","My body and health","My mind and thoughts","My money and things","My family","My work","My church and ministry","My gifts and talents"],cl:"What has God entrusted to me that I've treated as my own?",f:[["own","Where have I lived as if it belonged to me?"]]},
+ {k:"set",t:"Where is my heart set?",r:"Colossians 3:1-2",p:"Paul says to set your affection on things above. Look honestly at what your heart has been set on.",f:[["set","What do I think about, spend on, and run to when I'm tired, bored or hurting?"]]},
+ {k:"hold",t:"What am I holding back?",r:"Colossians 3:5-9",p:"Put off the old man. Name what you've kept from God. He already knows, and He is not finished with you.",c:["Lust or impurity","Anger or bitterness","Unforgiveness","Lying or hiding things","Greed or spending","Pride","Wasted time or screens","Laziness","Alcohol or substances","Worry and fear","Gossip or harsh words","Something else"],cl:"Tap any that apply",f:[["hold","Name it plainly. What exactly am I holding back?"]]},
+ {k:"cost",t:"What has it cost?",r:"Galatians 6:7-8",p:"Sin always takes more than it gives. Count the cost honestly, without beating yourself up.",f:[["cost","What has it cost my walk with God, my family, my peace and my purpose?"]]},
+ {k:"grace",t:"Grace teaches",r:"Titus 2:11-12",p:"God's grace doesn't just forgive. It trains us to say no to some things and yes to others.",f:[["deny","What is grace teaching me to say no to?"],["live","What is it teaching me to say yes to instead?"]]},
+ {k:"puton",t:"Put on the new",r:"Colossians 3:12-14",p:"You don't only remove the old. You put on what honors Him in its place.",f:[["puton","What will I put on in its place? (habits, attitudes, ways of spending time)"]]},
+ {k:"steps",t:"Submit, resist, draw near",r:"James 4:7-8",p:"Make it practical. Small, specific steps you can take this week.",f:[["remove","One thing I will remove or cut off"],["boundary","One boundary I will keep"],["person","One person I will tell and ask to check on me"]]},
+ {k:"calling",t:"What does God have for me?",r:"Ephesians 2:10",p:"You were made for good works God prepared for you. Surrender isn't only giving things up. It's stepping into what He has for you.",f:[["calling","What do I sense God is calling me toward? Where is He leading?"]]},
+ {k:"final",t:"My reason for surrender",r:"Romans 12:1",p:"Here's a draft built from your answers. Make it yours: change any words until it's true. On hard days, this is what you'll come back to."}];
+const exAll=()=>Store.all("walk").filter(x=>x.kind==="exam");
+const exDone=()=>exAll().filter(x=>x.done).sort((a,b)=>(b.doneAt||"").localeCompare(a.doneAt||""))[0]||null;
+const exDraft=()=>exAll().find(x=>!x.done)||null;
+const exV=r=>kjvRef(r)||(typeof KV!=="undefined"&&KV[r])||"";
+const lc=s=>String(s||"").trim().replace(/[.\s]+$/,"");const andJ=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" and "+a.at(-1);
+function exCompose(a){const P=[];
+  P.push("My life is not mine to waste. My time, body, mind, resources and responsibilities have been entrusted to me by God."+((a.ownC||[]).length?` Especially ${andJ(a.ownC.map(x=>x.replace(/^My /,"my ").toLowerCase()))}.`:""));
+  const hs=(a.holdC||[]).filter(x=>x!=="Something else").map(x=>x.toLowerCase());
+  if(hs.length||a.hold)P.push(`I confess I have been holding back ${[andJ(hs),lc(a.hold)].filter(Boolean).join(": ")}.${a.cost?` It has cost me ${lc(a.cost)}.`:""}`);
+  const w=[];if(a.deny)w.push(`put off ${lc(a.deny)}`);if(a.puton||a.live)w.push(`put on ${lc(a.puton||a.live)}`);if(w.length)P.push(`By His grace I will ${w.join(" and ")}.`);
+  const s=[];if(a.remove)s.push(`I will ${lc(a.remove).replace(/^i will /i,"")}`);if(a.boundary)s.push(`I will keep this boundary: ${lc(a.boundary)}`);if(a.person)s.push(`I will ask ${lc(a.person)} to walk with me and check on me`);if(s.length)P.push(s.join(". ")+".");
+  if(a.calling)P.push(`I believe God has this for me: ${lc(a.calling)}.`);
+  P.push("I am not seeking merely to feel better, nor am I inventing my own standard of righteousness. I am examining myself in light of His Word, acknowledging where I have strayed, and choosing to return to the path He has set before me. By His grace, I will put off what hinders me, put on what honors Him, and redeem the time I have been given.");
+  return P.join("\n\n")}
+const exFill=s=>{if(KJV.state==="ready")return;loadKJV().then(()=>{if(sheetEl!==s)return;s.querySelectorAll("[data-exr]").forEach(x=>x.textContent=exV(x.dataset.exr))})};
+function examIntroSheet(){
+  openSheet("Examine my heart",`<p style="line-height:1.6;margin:0 0 12px">A quiet, honest walk through Scripture, about 20 to 30 minutes. You'll look at what God has entrusted to you, what you've been holding back, and what He has for you. At the end you'll write your own reason for surrender, and My Walk will bring it back to you on hard days.</p>
+   ${["Colossians 3:1-2","Titus 2:11-12","James 4:7-8"].map(r=>`<div class="rvv" style="background:none"><div class="rvt"><b>${r}</b><span class="serif" data-exr="${r}">${esc(exV(r))}</span></div></div>`).join("")}
+   <p class="small muted" style="margin:8px 0 14px">Only you can see your answers. It saves as you go, so you can stop and come back.</p>
+   <button class="btn primary block" id="ex-go">Begin</button>`,s=>{exFill(s);s.querySelector("#ex-go").onclick=()=>{const d=exDraft()||Store.put("walk",{id:"exam-"+uid(),kind:"exam",step:0,a:{},startedAt:today()});examSheet(d.id)}})}
+function examSheet(id){
+  const e=Store.get("walk",id);if(!e)return;const i=Math.min(e.step||0,EX_STEPS.length-1),st=EX_STEPS[i],a=e.a||{},last=i===EX_STEPS.length-1;
+  if(last&&!a.statement)a.statement=exCompose(a);
+  openSheet(`Step ${i+1} of ${EX_STEPS.length}`,`<div class="exdots">${EX_STEPS.map((_,k)=>`<span class="${k<i?"d":k===i?"c":""}"></span>`).join("")}</div>
+   <h3 class="serif" style="font-size:1.45rem;margin:8px 0 8px">${esc(st.t)}</h3>
+   <div class="rvv" style="background:rgba(198,172,112,.06)"><div class="rvt"><b>${esc(st.r)}</b><span class="serif" data-exr="${esc(st.r)}">${esc(exV(st.r))}</span></div></div>
+   <p style="line-height:1.6;margin:10px 0 12px">${esc(st.p)}</p>
+   ${st.c?`<div class="label" style="margin-bottom:6px">${esc(st.cl)}</div><div class="exchk">${st.c.map(c=>`<button type="button" class="pickrow row" data-exc="${esc(c)}" aria-pressed="${(a[st.k+"C"]||[]).includes(c)}"><span class="chk"></span><span>${esc(c)}</span></button>`).join("")}</div>`:""}
+   ${(st.f||[]).map(([k,l])=>`<div class="field"><label for="ex-${k}">${esc(l)}</label><textarea id="ex-${k}" data-exk="${k}" class="serif" rows="${st.f.length>1?2:4}">${esc(a[k]||"")}</textarea></div>`).join("")}
+   ${last?`<div class="field"><label for="ex-st">My reason for surrender</label><textarea id="ex-st" class="serif" rows="14">${esc(a.statement)}</textarea></div><button class="btn block" id="ex-re" type="button" style="margin-bottom:10px">Rebuild from my answers</button>
+     ${a.remove||a.boundary||a.person?`<button type="button" class="pickrow row" id="ex-plan" aria-pressed="${e.addPlan!==false}" style="margin-bottom:12px"><span class="chk"></span><span>Add my steps to My recovery plan</span></button>`:""}`:""}
+   <div class="two" style="margin-top:6px">${i?`<button class="btn" id="ex-b">Back</button>`:`<button class="btn" id="ex-x">Save and close</button>`}<button class="btn primary" id="ex-n">${last?"Make this my reason":"Next"}</button></div>`,s=>{
+    exFill(s);const collect=()=>{const cur=Store.get("walk",id)||e,na={...(cur.a||{})};s.querySelectorAll("[data-exk]").forEach(x=>na[x.dataset.exk]=x.value.trim());if(st.c)na[st.k+"C"]=[...s.querySelectorAll("[data-exc][aria-pressed=true]")].map(x=>x.dataset.exc);
+      const sx=s.querySelector("#ex-st");if(sx)na.statement=sx.value.trim();return{...cur,a:na}};
+    const save=o=>Store.put("walk",o||collect());s._flush=()=>{if(Store.get("walk",id))save()};
+    s.querySelectorAll("[data-exc]").forEach(b=>b.onclick=()=>b.setAttribute("aria-pressed",b.getAttribute("aria-pressed")!=="true"));
+    const pl=s.querySelector("#ex-plan");if(pl)pl.onclick=()=>pl.setAttribute("aria-pressed",pl.getAttribute("aria-pressed")!=="true");
+    const re=s.querySelector("#ex-re");if(re)re.onclick=async()=>{if(await confirmBox("Replace your statement with a fresh draft from your answers?","Rebuild")){const o=collect();o.a.statement=exCompose(o.a);save(o);examSheet(id)}else examSheet(id)};
+    const x=s.querySelector("#ex-x");if(x)x.onclick=()=>{save();s._flush=null;closeSheet()};
+    const b=s.querySelector("#ex-b");if(b)b.onclick=()=>{const o=collect();o.step=i-1;save(o);s._flush=null;examSheet(id)};
+    s.querySelector("#ex-n").onclick=()=>{const o=collect();
+      if(!last){o.step=i+1;save(o);s._flush=null;examSheet(id);return}
+      if(!o.a.statement){toast("Write your reason first.");return}
+      const addPlan=pl?pl.getAttribute("aria-pressed")==="true":false;
+      if(addPlan)[["remove",""],["boundary","Boundary: "],["person","Call or text "]].forEach(([k,pre])=>{if(o.a[k])Store.put("walk",{id:"s-"+uid(),kind:"strategy",text:pre+o.a[k]})});
+      exAll().filter(x=>x.done&&x.id!==id).forEach(x=>Store.put("walk",{...x,current:false}));
+      save({...o,done:true,current:true,doneAt:today(),addPlan});s._flush=null;closeSheet(true);reasonSheet(true)}})}
+function reasonSheet(fresh){const e=exDone();if(!e)return examIntroSheet();const a=e.a||{};
+  openSheet("My reason for surrender",`${fresh?`<div class="howtip" style="margin-bottom:12px">Saved. Read it aloud to God as a prayer. My Walk will bring it back to you when a day is hard.</div>`:""}
+   <p class="small muted" style="margin:0 0 8px">Written ${fmt(e.doneAt)}</p>
+   <div class="reason serif">${esc(a.statement).replace(/\n/g,"<br>")}</div>
+   ${a.remove||a.boundary||a.person?`<div class="label" style="margin-top:16px">My steps</div><ul class="howl">${a.remove?`<li><b>Remove:</b> ${esc(a.remove)}</li>`:""}${a.boundary?`<li><b>Boundary:</b> ${esc(a.boundary)}</li>`:""}${a.person?`<li><b>Accountability:</b> ${esc(a.person)}</li>`:""}</ul>`:""}
+   <div class="label" style="margin-top:12px">Hold on to</div>${["Colossians 3:1-2","Titus 2:11-12","James 4:7-8"].map(r=>`<details class="fold"><summary>${r}</summary><p class="scripture" style="margin:4px 0 12px">“${esc(exV(r))}”</p></details>`).join("")}
+   <div class="two" style="margin-top:14px"><button class="btn" id="rs-ed">Edit my reason</button><button class="btn" id="rs-new">Examine again</button></div>`,s=>{
+    s.querySelector("#rs-ed").onclick=()=>{Store.put("walk",{...e,step:EX_STEPS.length-1});examSheet(e.id)};
+    s.querySelector("#rs-new").onclick=async()=>{if(!await confirmBox("Start a new examination? Your current reason stays until you finish the new one.","Start"))return reasonSheet();
+      const d=exDraft()||Store.put("walk",{id:"exam-"+uid(),kind:"exam",step:0,a:{},startedAt:today()});examSheet(d.id)}});
+  loadKJV()}
+function examPanel(){const e=exDone(),d=exDraft();
+  if(e)return `<section class="panel exp"><h3 style="margin-bottom:6px">My reason for surrender</h3><div class="reason serif clamp">${esc((e.a||{}).statement||"").replace(/\n/g,"<br>")}</div>
+    <div class="actions" style="margin-top:10px"><button class="btn primary" data-x="exread">Read it</button>${d?`<button class="btn" data-x="excont">Continue new examination</button>`:""}</div></section>`;
+  return `<section class="panel exp"><h3 style="margin-bottom:6px">Examine my heart</h3><p class="muted" style="margin:0 0 12px;line-height:1.55">${d?`You're on step ${(d.step||0)+1} of ${EX_STEPS.length}. Pick up where you left off.`:"A one-time, Scripture-guided look at what God has entrusted to you, what you've held back, and what He has for you. You'll finish with your own reason for surrender."}</p>
+   <button class="btn primary block" data-x="${d?"excont":"exstart"}">${d?"Continue":"Begin the examination"}</button></section>`}
+X.exstart=()=>examIntroSheet();X.excont=()=>{const d=exDraft();if(d)examSheet(d.id)};X.exread=()=>reasonSheet();
 function viewWalk(){
   const all=Store.all("walk"),cks=all.filter(x=>x.kind==="checkin"),by=Object.fromEntries(cks.map(c=>[c.date,c])),t=today(),td=by[t];
   let streak=0;{let d=td?t:addD(t,-1);while(by[d]){streak++;d=addD(d,-1)}}
@@ -2746,6 +2830,7 @@ function viewWalk(){
   const weeks=all.filter(x=>x.kind==="week"&&x.text&&x.date!==wk).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,4);
   const hist=cks.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,10);
   return band("path","My Walk","“Walk in the Spirit…”","","Galatians 5:16")+`
+  ${examPanel()}
   <section class="panel"><h3 style="margin-bottom:4px">Today</h3>${td?`<p class="muted" style="margin-bottom:10px">You checked in: <b style="color:var(--gold)">${WS[td.state][0]}</b>.</p><button class="btn block" data-x="wkopen" data-d="${t}">View or change today</button>`:`<p class="muted" style="margin-bottom:12px">How has today gone? Be honest. Grace is here either way.</p><div class="stack">${Object.entries(WS).map(([k,v])=>`<button class="btn ${k==="stayed"?"primary":""} block" data-x="wkopen" data-s="${k}" style="margin-bottom:8px">${v[0]}</button>`).join("")}</div>`}</section>
   <section class="panel"><h3 style="margin-bottom:10px">The last 28 days</h3><div class="wkdots" role="img" aria-label="Check-ins over the last 28 days">${days.map(d=>{const c=by[d];return `<button class="wkd ${c?"w-"+c.state:""}" data-x="wkopen" data-d="${d}" aria-label="${fmt(d)}${c?": "+WS[c.state][0]:": no check-in"}"></button>`}).join("")}</div>
    <div class="wklegend"><span><i class="wkd w-stayed"></i>Stayed the course</span><span><i class="wkd w-struggled"></i>Struggled</span><span><i class="wkd w-relapsed"></i>Fell</span></div>
