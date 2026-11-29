@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Truzt">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Lora:wght@400;500;600&family=Manrope:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&display=swap" rel="stylesheet">
 <style>
 /* Truzt: calm and professional. Dark by default, light optional. Gold accent. */
 
@@ -615,6 +615,13 @@ html{background:#080a0d}
 .panel.qa>svg.i:first-child{width:22px;height:22px;color:var(--goldtext);flex:none}
 .panel.qa span{flex:1;display:flex;flex-direction:column}.panel.qa b{font-size:16px}.panel.qa small{color:var(--muted);font-size:13px;margin-top:2px}
 .panel.qa>svg.i:last-child{color:var(--muted);flex:none}
+.rf-classic .vs,.rfs.rf-classic{font-family:var(--serif)}
+.rf-book .vs,.rfs.rf-book{font-family:Lora,Georgia,serif;font-weight:400}
+.rf-modern .vs,.rfs.rf-modern{font-family:"Source Serif 4",Georgia,serif;font-weight:400}
+.rf-clean .vs,.rfs.rf-clean{font-family:Manrope,system-ui,sans-serif;font-weight:500}
+.reader.rf-book .vs{line-height:1.7}.reader.rf-modern .vs{line-height:1.65}.reader.rf-clean .vs{line-height:1.7}
+.rfs{font-size:19px;line-height:1.5;margin-top:6px;color:var(--ink)}
+.rfopt.on{border-color:var(--line2)}
 </style>
 </head>
 <body>
@@ -877,7 +884,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v4.7-tour",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v4.8-fonts",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -1137,6 +1144,7 @@ const chapterKey=(b,c)=>`${b} ${c}`;
 const readDoc=b=>Store.get("reading",b)||{id:b,book:b,chapters:{},prev:{}};
 const isRead=(b,c)=>!!readDoc(b).chapters[c];
 const readCount=list=>list.reduce((a,b)=>a+Object.keys(readDoc(b).chapters).length,0);
+const RFONTS=[["classic","Classic","Elegant serif"],["book","Book","Warm and familiar"],["modern","Modern","Crisp serif"],["clean","Clean","Simple sans-serif"]];
 const readerState=()=>Store.get("settings","reader")||{id:"reader",book:"Genesis",ch:1,size:20};
 let wordTab="read", studyTab="notes", flashV=null, planCtx=null;
 
@@ -1184,10 +1192,10 @@ function viewReader(){
   const pl=activePlan(), inPlan=pl&&planCtx&&planCtx===chapterKey(r.book,r.ch);
   const hasPrev=!(r.book==="Genesis"&&r.ch===1), hasNext=!(r.book==="Revelation"&&r.ch===22);
   return `<div class="ctl"><button class="btn" data-act="pickBook">${esc(r.book)} ▾</button><button class="btn" data-act="pickCh">Ch. ${r.ch} ▾</button><span class="sp"></span>
-    <button class="iconbtn rbg-btn" data-act="rbg" aria-label="Reading background: ${({dark:"dark",sepia:"sepia",light:"light"})[r.bg||"dark"]}. Tap to change"><span class="rbg-dot rbg-${r.bg||"dark"}"></span></button><button class="iconbtn" data-act="fs-" aria-label="Smaller text" style="font:600 15px var(--serif)">A−</button><button class="iconbtn" data-act="fs+" aria-label="Larger text" style="font:600 20px var(--serif)">A+</button></div>
+    <button class="iconbtn rbg-btn" data-act="rbg" aria-label="Reading background: ${({dark:"dark",sepia:"sepia",light:"light"})[r.bg||"dark"]}. Tap to change"><span class="rbg-dot rbg-${r.bg||"dark"}"></span></button><button class="iconbtn" data-act="rfont" aria-label="Change text style" style="font:700 16px var(--display)">Aa</button><button class="iconbtn" data-act="fs-" aria-label="Smaller text" style="font:600 15px var(--serif)">A−</button><button class="iconbtn" data-act="fs+" aria-label="Larger text" style="font:600 20px var(--serif)">A+</button></div>
   ${inPlan?`<div class="statusbar" style="margin-bottom:10px"><span class="dot ok"></span>Reading for ${esc(PLANS.find(p=>p.id===pl.id).name)}, day ${planDay(pl)+1}</div>`:""}
   ${(()=>{const h=(r.hist||[]).find((x,i)=>i>0&&!(x.book===r.book&&x.ch===r.ch));return `<div class="ctl hist-row">${h?`<button class="btn" data-act="histBack">${ic("back")}Back to ${esc(histLabel(h))}</button>`:""}<span class="sp"></span><button class="btn ghost" data-act="hist"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Recent</button></div>`})()}
-  <article class="reader rb-${r.bg||"dark"}" style="--fs:${r.size}px">
+  <article class="reader rb-${r.bg||"dark"} rf-${r.font||"classic"}" style="--fs:${r.size}px">
     <h2 style="text-align:center;font-size:34px">${esc(r.book)} ${r.ch}</h2>
     <p class="small" style="text-align:center;color:var(--gold);margin:4px 0 18px">${rd?`Read ${fmt(rd)}`:"King James Version"}</p>
     ${vs.length?vs.map(([n,t],i)=>`<div class="vs ${i&&String(t).startsWith("#")?"para":""} ${flashV===n?"flash":""}" id="v-${n}" data-vs="${n}" tabindex="0"><span class="n">${n}</span><span class="vt" data-v="${n}">${markedV(t,hm[n]||[])}</span></div>`).join(""):`<div class="empty">This chapter couldn't be found in the text.</div>`}
@@ -1420,6 +1428,7 @@ document.addEventListener("click",async e=>{
     case"hist":histSheet();break;
     case"histBack":{const h=(r.hist||[]).find((x,i)=>i>0&&!(x.book===r.book&&x.ch===r.ch));if(h){planCtx=null;goChapter(h.book,h.ch,h.v,"back")}break}
     case"rbg":{const order=["dark","sepia","light"],nx=order[(order.indexOf(r.bg||"dark")+1)%3];Store.put("settings",{...r,bg:nx});render();toast({dark:"Dark page",sepia:"Sepia page",light:"Light page"}[nx]);break}
+    case"rfont":{const cur=r.font||"classic";openSheet("Text style",`<p class="small muted" style="margin:0 0 12px">Pick the look that is easiest to read. This applies to the Bible reader.</p>${RFONTS.map(([k,n,d])=>`<button class="row rfopt ${k===cur?"on":""}" data-font="${k}"><div class="main"><div class="t" style="font:600 16px var(--display)">${n} <span class="small muted" style="font-weight:500">${d}</span></div><div class="rfs rf-${k}">In the beginning God created the heaven and the earth.</div></div>${k===cur?ic("check"):""}</button>`).join("")}`,s=>{s.querySelectorAll("[data-font]").forEach(x=>x.onclick=()=>{Store.put("settings",{...readerState(),font:x.dataset.font});closeSheet();render()})});break}
     case"fs-":case"fs+":Store.put("settings",{...r,size:Math.min(28,Math.max(16,(r.size||20)+(b.dataset.act==="fs+"?2:-2)))});render();break;
     case"markRead":{const on=readDoc(r.book).chapters[r.ch]!==today();markChapter(r.book,r.ch,on);if(on){const pl=activePlan();toast(pl&&planCtx&&planDay(pl)>=planDays(pl.id).length?"Plan complete — praise God!":"Marked as read")}render();break}
     case"noteChapter":noteSheet(null,{refs:[`${r.book} ${r.ch}`]});break;
