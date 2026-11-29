@@ -1,6 +1,6 @@
 /* Truzt offline helper: keeps the app, its pictures and the Bible text on the phone,
    and quietly fetches updates in the background. */
-const CACHE="truzt-v15";
+const CACHE="truzt-v16";
 const SHELL=["./","index.html","manifest.json","images/logo.jpg","images/cross.jpg","images/mountains.jpg","images/bg-cross.jpg"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});

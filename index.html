@@ -611,6 +611,10 @@ html{background:#080a0d}
 .photolbl{cursor:pointer;display:inline-block;padding:8px 4px}
 .chcard{padding:12px 14px;border:1px solid var(--line);border-radius:var(--rc);background:var(--inbg)}
 .chfind input{width:100%}
+.panel.qa{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px 18px;color:var(--ink);margin:0 0 14px;cursor:pointer}
+.panel.qa>svg.i:first-child{width:22px;height:22px;color:var(--goldtext);flex:none}
+.panel.qa span{flex:1;display:flex;flex-direction:column}.panel.qa b{font-size:16px}.panel.qa small{color:var(--muted);font-size:13px;margin-top:2px}
+.panel.qa>svg.i:last-child{color:var(--muted);flex:none}
 </style>
 </head>
 <body>
@@ -873,7 +877,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v4.5-profilenudge",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v4.6-sermon",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -917,6 +921,7 @@ function viewHome(){
       <button class="linkbtn" data-open-ref="${esc(v.ref)}">Read in context ${ic("chev")}</button>
     </div>
   </section>
+  <button class="panel qa" data-act="saveSermon">${ic("archive")}<span><b>Save Sermon</b><small>Sunday or Wednesday, kept in your Archive</small></span>${ic("chev")}</button>
   ${homeReading()}
   <section class="panel walkgrid" aria-labelledby="h-walk"><div class="wh" id="h-walk">Your walk</div><div class="wg">
     ${[["word","book","The Word","Read Scripture"],["prayer","flame","Prayer","Your requests"],["walk","mtn","My Walk","Daily check-in"],["vision","compass","The Vision","Where God leads"],["altars","altar","Altars","Remember His faithfulness"],["heart","heart","My Heart","Memorize verses"]].map(([g,i,t,d])=>`<button class="wk" data-go="${g}">${ic(i)}<span><b>${t}</b><small>${d}</small></span></button>`).join("")}
@@ -2046,17 +2051,19 @@ async function saveChunks(aid,file){const url=await new Promise((res,rej)=>{cons
 const chunksOf=aid=>Store.all("chunks").filter(c=>c.aid===aid).sort((a,b)=>a.i-b.i);
 function dropChunks(aid){chunksOf(aid).forEach(c=>Store.del("chunks",c.id))}
 function downloadFile(a){const cs=chunksOf(a.id);if(!cs.length||cs.length<cs[0].n){toast("The file isn't fully here yet. Try again in a moment.");return}const url=cs.map(c=>c.data).join("");fetch(url).then(r=>r.blob()).then(b=>{const l=document.createElement("a");l.href=URL.createObjectURL(b);l.download=a.file.name||"file";document.body.append(l);l.click();setTimeout(()=>{URL.revokeObjectURL(l.href);l.remove()},1500)})}
-function archiveSheet(id){
-  const a=id?Store.get("archive",id):null,o=a||{type:"Sermon"};let pending=null;
-  openSheet(a?"Archive item":"Add to the Archive",`
-   <div class="field"><label for="ar-t">Title</label><input type="text" id="ar-t" value="${esc(o.title||"")}"></div>
-   <div class="two"><div class="field"><label for="ar-y">Type</label><select id="ar-y">${ATYPES.map(t=>`<option ${t===o.type?"selected":""}>${t}</option>`).join("")}</select></div><div class="field"><label for="ar-s">Author or source</label><input type="text" id="ar-s" value="${esc(o.source||"")}"></div></div>
+function archiveSheet(id,preset){
+  const a=id?Store.get("archive",id):null,o=a||{type:"Sermon",...(preset||{})};let pending=null;
+  const quick=!a&&preset&&preset.quick,svcDef=new Date().getDay()===3?"Wednesday":"Sunday",autoT=(sv,d)=>`${sv} sermon, ${fmt(d)}`;
+  openSheet(a?"Archive item":quick?"Save Sermon":"Add to the Archive",`
+   ${quick?`<div class="segs" id="ar-sv">${["Sunday","Wednesday"].map(v=>`<button type="button" class="seg ${v===svcDef?"on":""}" data-v="${v}">${v}</button>`).join("")}</div><div class="field"><label for="ar-d">Service date</label><input type="date" id="ar-d" value="${today()}"></div>`:""}
+   <div class="field"><label for="ar-t">Title</label><input type="text" id="ar-t" value="${esc(quick?autoT(svcDef,today()):o.title||"")}"></div>
+   <div class="two"><div class="field"><label for="ar-y">Type</label><select id="ar-y">${ATYPES.map(t=>`<option ${t===o.type?"selected":""}>${t}</option>`).join("")}</select></div><div class="field"><label for="ar-s">${quick?"Speaker":"Author or source"}</label><input type="text" id="ar-s" value="${esc(o.source||"")}"></div></div>
    <div class="field"><label for="ar-l">Link (optional)</label><input type="text" id="ar-l" inputmode="url" value="${esc(o.link||"")}" placeholder="https://"></div>
-   <div class="two"><div class="field"><label for="ar-tp">Topics</label><input type="text" id="ar-tp" value="${esc((o.topics||[]).join(", "))}" placeholder="grace, prayer"></div><div class="field"><label for="ar-r">Scripture references</label><input type="text" id="ar-r" value="${esc((o.refs||[]).join("; "))}" placeholder="Romans 8; Psalm 23"></div></div>
+   <div class="two"><div class="field"><label for="ar-tp">Topics</label><input type="text" id="ar-tp" value="${esc(quick?svcDef:(o.topics||[]).join(", "))}" placeholder="grace, prayer"></div><div class="field"><label for="ar-r">Scripture references</label><input type="text" id="ar-r" value="${esc((o.refs||[]).join("; "))}" placeholder="Romans 8; Psalm 23"></div></div>
    <div class="field"><label for="ar-n">My notes</label><textarea id="ar-n" class="serif" rows="4" placeholder="Your own observations">${esc(o.notes||"")}</textarea></div>
    <div class="field"><label for="ar-sn">Notes from the source</label><textarea id="ar-sn" rows="3" placeholder="Quotes or points from the author, kept separate from yours">${esc(o.sourceNotes||"")}</textarea></div>
    <div class="field"><label>Document (take a photo, or attach a PDF, image or text file, up to 3 MB)</label><div id="ar-f"></div></div>
-   <button class="btn primary block" id="ar-save">Save</button>${a?`<button class="btn danger block" id="ar-del" style="margin-top:10px">Delete</button>`:""}`,()=>{
+   <button class="btn primary block" id="ar-save">${quick?"Save Sermon":"Save"}</button>${a?`<button class="btn danger block" id="ar-del" style="margin-top:10px">Delete</button>`:""}`,()=>{
     const pick=`<div class="two"><label class="btn" for="ar-cam">${ic("plus")}Take a photo</label><label class="btn" for="ar-file">Choose a file</label></div><input type="file" id="ar-cam" class="srfile" accept="image/*" capture="environment"><input type="file" id="ar-file" class="srfile">`;
     const prep=async f=>{if(!/^image\//.test(f.type)||f.type==="image/gif"||f.type==="image/svg+xml")return f;
       try{const u=URL.createObjectURL(f),im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u});const k=Math.min(1,2000/Math.max(im.width,im.height));
@@ -2072,12 +2079,14 @@ function archiveSheet(id){
       if($("#ar-fd"))$("#ar-fd").onclick=()=>downloadFile(a);
       ["ar-cam","ar-file"].forEach(id=>{$("#"+id).onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.value="";take(f)}})};
     drawF();
+    if(quick){let svc=svcDef,last=autoT(svc,today());const sync=()=>{const d=$("#ar-d").value||today();const t=$("#ar-t");if(t.value.trim()===last||!t.value.trim())t.value=autoT(svc,d);last=autoT(svc,d);const tp=$("#ar-tp");tp.value=tp.value.split(",").map(x=>x.trim()).filter(x=>x&&x!=="Sunday"&&x!=="Wednesday").concat(svc).join(", ")};
+      document.querySelectorAll("#ar-sv [data-v]").forEach(b=>b.onclick=()=>{svc=b.dataset.v;document.querySelectorAll("#ar-sv [data-v]").forEach(x=>x.classList.toggle("on",x===b));sync()});$("#ar-d").onchange=sync}
     $("#ar-save").onclick=async()=>{const title=$("#ar-t").value.trim();if(!title){toast("Give it a title.");return}
       const b=$("#ar-save");b.disabled=true;b.textContent="Saving…";
-      const n={...(a||{id:uid(),createdAt:today()}),title,type:$("#ar-y").value,source:$("#ar-s").value.trim(),link:$("#ar-l").value.trim(),topics:$("#ar-tp").value.split(",").map(x=>x.trim()).filter(Boolean),refs:$("#ar-r").value.split(/[;]/).map(x=>x.trim()).filter(Boolean),notes:$("#ar-n").value.trim(),sourceNotes:$("#ar-sn").value.trim()};
+      const n={...(a||{id:uid(),createdAt:(quick&&$("#ar-d").value)||today()}),title,type:$("#ar-y").value,source:$("#ar-s").value.trim(),link:$("#ar-l").value.trim(),topics:$("#ar-tp").value.split(",").map(x=>x.trim()).filter(Boolean),refs:$("#ar-r").value.split(/[;]/).map(x=>x.trim()).filter(Boolean),notes:$("#ar-n").value.trim(),sourceNotes:$("#ar-sn").value.trim()};
       try{if(pending){dropChunks(n.id);const cnt=await saveChunks(n.id,pending);n.file={name:pending.name,type:pending.type,size:pending.size,n:cnt};n.text="";
           try{if(/pdf$/i.test(pending.type)||/\.pdf$/i.test(pending.name))n.text=String(await pdfToText(pending)).slice(0,200000);else if(/^text\//.test(pending.type)||/\.(txt|md)$/i.test(pending.name))n.text=(await pending.text()).slice(0,200000)}catch(e){}}
-        Store.put("archive",n);closeSheet()}catch(e){b.disabled=false;b.textContent="Save";toast("Couldn't save that file.")}};
+        Store.put("archive",n);closeSheet();if(quick)toast("Sermon saved to your Archive")}catch(e){b.disabled=false;b.textContent=quick?"Save Sermon":"Save";toast("Couldn't save that file.")}};
     if($("#ar-del"))$("#ar-del").onclick=async()=>{if(await confirmBox(`Delete “${a.title}”?`)){dropChunks(a.id);Store.del("archive",a.id);closeSheet()}};
   });
 }
@@ -2503,6 +2512,7 @@ document.addEventListener("click",e=>{
   const act=e.target.closest("[data-act]");if(!act)return;
   const tv=todaysVerse();
   switch(act.dataset.act){
+    case"saveSermon":archiveSheet(null,{quick:true});break;
     case"reflect":reflectSheet();break;
     case"addPrayer":prayerSheet();break;
     case"choosePrayers":choosePrayersSheet();break;
