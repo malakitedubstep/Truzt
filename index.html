@@ -607,6 +607,8 @@ html{background:#080a0d}
 .btn.addlist svg{width:16px;height:16px}
 :root[data-theme=light] .btn.addlist{background:linear-gradient(180deg,rgba(140,113,56,.12),rgba(140,113,56,.04));box-shadow:none}
 .btn.addlist:active{transform:translateY(1px)}
+.srfile{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0,0,0,0)}
+.photolbl{cursor:pointer;display:inline-block;padding:8px 4px}
 </style>
 </head>
 <body>
@@ -869,7 +871,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v4.1-look",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v4.2-photo",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -1899,8 +1901,11 @@ function viewSettings(){
 /* ===== Phases 5-9: photos, Vision, My Walk, Sunday, Stewardship, Archive, Fellowship, Search ===== */
 const X={};
 document.addEventListener("click",e=>{const a=e.target.closest("[data-x]");if(a&&X[a.dataset.x]){e.preventDefault();X[a.dataset.x](a,e)}});
+function readPhoto(f,cb){if(!f)return;const u=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{try{const m=1000,k=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);cb(c.toDataURL("image/jpeg",.72))}catch(e){toast("Couldn't use that photo. Try a different one.")}};
+  im.onerror=()=>{URL.revokeObjectURL(u);toast("Couldn't read that photo. Try a JPG or PNG.")};im.src=u}
 function pickPhoto(cb){let i=document.getElementById("photoIn");if(!i){i=document.createElement("input");i.type="file";i.accept="image/*";i.id="photoIn";i.style.cssText="position:fixed;left:-9999px;opacity:0";document.body.append(i)}
-  i.value="";i.onchange=()=>{const f=i.files&&i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const m=1000,k=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);cb(c.toDataURL("image/jpeg",.72))};im.onerror=()=>toast("Couldn't read that photo.");im.src=r.result};r.readAsDataURL(f)};i.click()}
+  i.value="";i.onchange=()=>readPhoto(i.files&&i.files[0],cb);i.click()}
 const lines=t=>esc(t||"").replace(/\n/g,"<br>");
 const monthKey=(d=new Date())=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
 const KV={"Romans 8:1":"There is therefore now no condemnation to them which are in Christ Jesus, who walk not after the flesh, but after the Spirit.","1 Corinthians 10:13":"There hath no temptation taken you but such as is common to man: but God is faithful, who will not suffer you to be tempted above that ye are able; but will with the temptation also make a way to escape, that ye may be able to bear it.","Galatians 5:16":"This I say then, Walk in the Spirit, and ye shall not fulfil the lust of the flesh.","Romans 12:2":"And be not conformed to this world: but be ye transformed by the renewing of your mind, that ye may prove what is that good, and acceptable, and perfect, will of God.","Matthew 6:33":"But seek ye first the kingdom of God, and his righteousness; and all these things shall be added unto you.","1 John 1:9":"If we confess our sins, he is faithful and just to forgive us our sins, and to cleanse us from all unrighteousness."};
@@ -2372,14 +2377,14 @@ X.comPerson=async b=>{const id=b.dataset.id;const {data}=await Store.sb.rpc("per
 function squareJpeg(src,size,q){return new Promise(res=>{const im=new Image();im.onload=()=>{const m=Math.min(im.width,im.height),c=document.createElement("canvas");c.width=c.height=size;c.getContext("2d").drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,size,size);res(c.toDataURL("image/jpeg",q))};im.src=src})}
 X.comProfile=()=>{const me=COM.me;let av=me.avatar||null,th=me.avatar_thumb||null;
   openSheet("My profile",`<div class="profhead"><div id="pf-av">${av?`<img class="avbig" src="${esc(av)}" alt="">`:avh(me.display_name,null,"big")}</div>
-    <div style="display:flex;gap:16px;justify-content:center;margin-top:8px"><button class="linkbtn" id="pf-ph">Change photo</button><button class="linkbtn" id="pf-rm" ${av?"":"hidden"}>Remove</button></div></div>
+    <div style="display:flex;gap:16px;justify-content:center;margin-top:8px"><label class="linkbtn photolbl" for="pf-file">Change photo</label><input type="file" id="pf-file" class="srfile" accept="image/*"><button class="linkbtn" id="pf-rm" ${av?"":"hidden"}>Remove</button></div></div>
     <div class="field"><label for="pf-n">Display name</label><input type="text" id="pf-n" maxlength="40" value="${esc(me.display_name)}"></div>
     <div class="field"><label for="pf-c">Church I attend</label><input type="text" id="pf-c" maxlength="80" value="${esc(me.church||"")}" placeholder="Name of your church"></div>
     <div class="field"><label for="pf-m">Ministries I'm involved in</label><input type="text" id="pf-m" maxlength="200" value="${esc(me.ministries||"")}" placeholder="Separate with commas, e.g. Worship team, Youth"></div>
     <div class="field"><label for="pf-b">About me</label><textarea id="pf-b" maxlength="300" rows="4" placeholder="A little about your walk with God">${esc(me.bio||"")}</textarea></div>
     <label class="chk"><input type="checkbox" id="pf-p" ${me.is_public?"checked":""}><span><b>Make my profile public.</b> Everyone in Truzt can see my photo, church, ministries and about. When off, others see only my name and username.</span></label>
     <button class="btn primary block" id="pf-go" style="margin-top:14px">Save profile</button>`,()=>{
-    $("#pf-ph").onclick=()=>pickPhoto(async data=>{av=await squareJpeg(data,256,.8);th=await squareJpeg(data,64,.7);$("#pf-av").innerHTML=`<img class="avbig" src="${av}" alt="">`;$("#pf-rm").hidden=false});
+    $("#pf-file").onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.value="";readPhoto(f,async data=>{av=await squareJpeg(data,256,.8);th=await squareJpeg(data,64,.7);$("#pf-av").innerHTML=`<img class="avbig" src="${av}" alt="">`;$("#pf-rm").hidden=false})};
     $("#pf-rm").onclick=()=>{av=null;th=null;$("#pf-av").innerHTML=avh($("#pf-n").value||me.display_name,null,"big");$("#pf-rm").hidden=true};
     $("#pf-go").onclick=async()=>{const n=$("#pf-n").value.trim();if(!n){toast("Add a display name");return}$("#pf-go").disabled=true;
       const row={display_name:n,church:$("#pf-c").value.trim()||null,ministries:$("#pf-m").value.trim()||null,bio:$("#pf-b").value.trim()||null,is_public:$("#pf-p").checked,avatar:av,avatar_thumb:th};
