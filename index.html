@@ -651,6 +651,20 @@ body{font-family:var(--sans);letter-spacing:0}
 .row .s{font-size:14px;line-height:1.45}
 .btn,.seg,.chip{font-family:var(--sans)}
 .rf-classic .vs{font-size:calc(var(--fs,20px)*1.12)}
+
+/* Strong's concordance */
+.sg{border-bottom:1px dotted rgba(198,172,112,.6);cursor:pointer;border-radius:3px;-webkit-tap-highlight-color:transparent}
+.sg:active{background:rgba(198,172,112,.25)}
+.rb-light .sg,.rb-sepia .sg{border-bottom-color:rgba(110,72,16,.55)}
+.sx{padding:14px 0;border-top:1px solid var(--line)}.sx:first-of-type{border-top:0;padding-top:2px}
+.sxh{display:flex;align-items:center;gap:12px}
+.sxl{font:500 32px/1.15 var(--serif);color:var(--gold);flex:0 1 auto;min-width:0;overflow-wrap:anywhere}
+.sxm{flex:1;min-width:0;font-size:13px;color:var(--muted);line-height:1.35}.sxm b{display:block;color:var(--ink);font:600 15px var(--sans)}
+.sxd{font:500 17px/1.5 var(--serif);margin:10px 0 2px;color:var(--ink)}
+.sx .label{margin:12px 0 4px}.sx p{margin:0;font-size:14px;line-height:1.5;color:var(--muted)}
+.slink,.schip{font:600 12px var(--sans);color:var(--gold);background:none;border:1px solid var(--line2);border-radius:99px;padding:2px 8px;cursor:pointer}
+.sfl{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.scred{margin-top:16px;font-size:11.5px;line-height:1.5;color:var(--muted);opacity:.85}
 </style>
 </head>
 <body>
@@ -914,7 +928,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v5.3-type",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v5.4-strongs",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -1243,15 +1257,18 @@ function viewReader(){
   const hm=chapterMarks(r.book,r.ch,vs);
   const notes=Store.all("notes").filter(n=>(n.refs||[]).some(x=>{const p=parseRef(x);return p&&p.book===r.book&&p.ch===r.ch}));
   const pl=activePlan(), inPlan=pl&&planCtx&&planCtx===chapterKey(r.book,r.ch);
+  if(r.strongs)sLoadBook(r.book);
   const hasPrev=!(r.book==="Genesis"&&r.ch===1), hasNext=!(r.book==="Revelation"&&r.ch===22);
   return `<div class="ctl"><button class="btn" data-act="pickBook">${esc(r.book)} ▾</button><button class="btn" data-act="pickCh">Ch. ${r.ch} ▾</button><span class="sp"></span>
     <button class="iconbtn rbg-btn" data-act="rbg" aria-label="Reading background: ${({dark:"dark",sepia:"sepia",light:"light"})[r.bg||"dark"]}. Tap to change"><span class="rbg-dot rbg-${r.bg||"dark"}"></span></button><button class="iconbtn" data-act="rfont" aria-label="Change text style" style="font:700 16px var(--display)">Aa</button><button class="iconbtn" data-act="fs-" aria-label="Smaller text" style="font:600 15px var(--serif)">A−</button><button class="iconbtn" data-act="fs+" aria-label="Larger text" style="font:600 20px var(--serif)">A+</button></div>
   ${inPlan?`<div class="statusbar" style="margin-bottom:10px"><span class="dot ok"></span>Reading for ${esc(PLANS.find(p=>p.id===pl.id).name)}, day ${planDay(pl)+1}</div>`:""}
   ${(()=>{const h=(r.hist||[]).find((x,i)=>i>0&&!(x.book===r.book&&x.ch===r.ch));return `<div class="ctl hist-row">${h?`<button class="btn" data-act="histBack">${ic("back")}Back to ${esc(histLabel(h))}</button>`:""}<span class="sp"></span><button class="btn ghost" data-act="hist"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Recent</button></div>`})()}
+  <div class="ctl hist-row"><button class="btn ${r.strongs?"on":""}" data-act="strongs" aria-pressed="${!!r.strongs}">${ic("book")}Strong's</button><span class="sp"></span>${r.strongs?`<button class="btn ghost" data-act="sLookup">Look up</button>`:""}</div>
+  ${r.strongs?`<p class="small muted" style="margin:-2px 0 10px">${SB["_e"+r.book]?"Couldn't load Strong's for this book. Check your connection and switch it off and on.":SB[r.book]?"Tap any underlined word to see the original Greek or Hebrew.":"Opening Strong's…"}</p>`:""}
   <article class="reader rb-${r.bg||"dark"} rf-${r.font||"classic"}" style="--fs:${r.size}px">
     <h2 style="text-align:center;font-size:34px">${esc(r.book)} ${r.ch}</h2>
     <p class="small" style="text-align:center;color:var(--gold);margin:4px 0 18px">${rd?`Read ${fmt(rd)}`:"King James Version"}</p>
-    ${vs.length?vs.map(([n,t],i)=>`<div class="vs ${i&&String(t).startsWith("#")?"para":""} ${flashV===n?"flash":""}" id="v-${n}" data-vs="${n}" tabindex="0"><span class="n">${n}</span><span class="vt" data-v="${n}">${markedV(t,hm[n]||[])}</span></div>`).join(""):`<div class="empty">This chapter couldn't be found in the text.</div>`}
+    ${vs.length?vs.map(([n,t],i)=>`<div class="vs ${i&&String(t).startsWith("#")?"para":""} ${flashV===n?"flash":""}" id="v-${n}" data-vs="${n}" tabindex="0"><span class="n">${n}</span><span class="vt" data-v="${n}">${(r.strongs&&sVerse(r.book,r.ch,n))||markedV(t,hm[n]||[])}</span></div>`).join(""):`<div class="empty">This chapter couldn't be found in the text.</div>`}
   </article>
   <div class="ctl" style="margin-top:18px"><button class="iconbtn" data-act="prevCh" aria-label="Previous chapter" ${hasPrev?"":"disabled"}>${ic("back")}</button>
     <button class="btn ${rd===today()?"on":"primary"}" data-act="markRead" style="flex:1;justify-content:center">${ic("check")}${rd===today()?"Read today":"Mark chapter as read"}</button>
@@ -1288,6 +1305,52 @@ function viewProgress(){
   return `<section class="panel malachite">${bar("Whole Bible",all,TOTAL_CH)}${bar("Old Testament",ot,chaptersOf(OT).length)}${bar("New Testament",nt,chaptersOf(NT).length)}<p class="small muted">Counts every chapter you've marked as read, at any time.</p></section>
   <h3 style="margin:4px 0 10px">Old Testament</h3><div class="list">${rows(OT)}</div><h3 style="margin:18px 0 10px">New Testament</h3><div class="list">${rows(NT)}</div>`;
 }
+
+/* ---------- Strong's concordance ---------- */
+const SB={}, SD={};
+async function sLoadBook(b){const i=BOOKS.findIndex(x=>x[0]===b);if(i<0||SB[b]||SB["_p"+b]||SB["_e"+b])return;SB["_p"+b]=1;
+  try{const r=await fetch(`strongs/b/${i}.json`);if(!r.ok)throw 0;SB[b]=await r.json()}catch(e){SB["_e"+b]=1}
+  delete SB["_p"+b];if(!sheetEl&&route==="word")render()}
+async function sDict(k){if(SD[k])return SD[k];const r=await fetch(`strongs/${k}.json`);if(!r.ok)throw 0;return SD[k]=await r.json()}
+function sVerse(b,c,n){const v=SB[b]&&SB[b][c-1]&&SB[b][c-1][n-1];if(!v)return null;
+  return v.split("|").map(sg=>{const k=sg.lastIndexOf("~"),tx=k<0?sg:sg.slice(0,k),ids=k<0?"":sg.slice(k+1),h=esc(tx).replace(/\[(.*?)\]/g,"<i>$1</i>");return ids?`<span class="sg" data-sg="${ids}" role="button">${h}</span>`:h}).join(" ")}
+const sClean=t=>esc(String(t||"").replace(/[{}]/g,"").trim());
+const sLinked=t=>esc(String(t||"")).replace(/\b([GH])0*(\d{1,4})\b/g,(m,k,n)=>`<button class="slink" data-sref="${k+n}">${k+n}</button>`);
+function sCard(id){const g=id[0]==="G",e=(SD[g?"g":"h"]||{})[id.slice(1)];if(!e)return "";
+  const [lem,tr,pr,def,kjv,der]=e;
+  return `<div class="sx"><div class="sxh"><span class="sxl" lang="${g?"grc":"he"}" dir="${g?"ltr":"rtl"}">${esc(lem)}</span><div class="sxm"><b>${esc(tr)}</b>${pr?esc(pr):""}</div><span class="chip gold">${g?"Greek":"Hebrew"} ${id}</span></div>
+  ${def?`<div class="sxd">${sClean(def)}</div>`:""}
+  ${kjv?`<div class="label">Translated in the KJV as</div><p>${sClean(kjv)}</p>`:""}
+  ${der?`<div class="label">Comes from</div><p>${sLinked(der)}</p>`:""}
+  <button class="btn ghost" data-sfind="${id}" style="margin-top:12px">Where it appears in ${esc(readerState().book)}</button><div class="sfl" id="sf-${id}"></div></div>`}
+const S_CRED=`<p class="scred">Definitions come from Strong's Exhaustive Concordance (1890), as prepared by Open Scriptures (CC BY-SA). Word tagging is from the CrossWire KJV and STEPBible projects (CC BY). A tagged phrase can carry more than one original word.</p>`;
+function sMount(s){
+  s.querySelectorAll("[data-sref]").forEach(x=>x.onclick=()=>strongSheet(x.dataset.sref));
+  s.querySelectorAll("[data-sfind]").forEach(x=>x.onclick=()=>{const id=x.dataset.sfind,b=readerState().book,box=s.querySelector("#sf-"+id),bk=SB[b];
+    if(!bk){box.innerHTML=`<span class="small muted">Open Strong's mode in the reader first, then try again.</span>`;return}
+    const hits=[];bk.forEach((ch,ci)=>ch.forEach((v,vi)=>{if(v&&v.split("|").some(sg=>{const k=sg.lastIndexOf("~");return k>=0&&(","+sg.slice(k+1)+",").includes(","+id+",")}))hits.push([ci+1,vi+1])}));
+    x.textContent=hits.length?`${hits.length} verse${hits.length===1?"":"s"} in ${b}`:`Not found in ${b}`;x.disabled=true;
+    box.innerHTML=hits.slice(0,60).map(([c,v])=>`<button class="schip" data-sgo="${esc(b)} ${c}:${v}">${c}:${v}</button>`).join("")+(hits.length>60?`<span class="small muted" style="align-self:center">+${hits.length-60} more</span>`:"");
+    box.querySelectorAll("[data-sgo]").forEach(y=>y.onclick=()=>openRef(y.dataset.sgo))})}
+async function strongSheet(idsStr,phrase){
+  const ids=String(idsStr).split(",").filter(Boolean).sort((a,b)=>(a==="G3588")-(b==="G3588"));
+  try{await Promise.all([...new Set(ids.map(i=>i[0]==="G"?"g":"h"))].map(sDict))}catch(e){return toast("Couldn't load Strong's. Check your connection.")}
+  const t=phrase?"“"+phrase.replace(/[\[\]]/g,"").replace(/[.,;:!?]+$/,"")+"”":"Strong's";
+  openSheet(t,ids.map(sCard).join("")+S_CRED,sMount)}
+function sLookupSheet(){
+  openSheet("Look up Strong's",`<p class="small muted" style="margin:0 0 10px">Type a number such as G26 or H430, or an English word such as grace.</p><div class="field"><input type="text" id="sl-q" placeholder="G26, H430 or grace" autocapitalize="off" autocomplete="off" enterkeyhint="search"></div><button class="btn primary block" id="sl-go">Look up</button><div id="sl-out" style="margin-top:14px"></div>${S_CRED}`,s=>{
+    const q=s.querySelector("#sl-q"),out=s.querySelector("#sl-out");
+    async function go(){const v=q.value.trim();if(!v)return;
+      try{await Promise.all([sDict("g"),sDict("h")])}catch(e){out.innerHTML=`<p class="muted">Couldn't load Strong's. Check your connection.</p>`;return}
+      const m=/^([gh])?\s*0*(\d{1,4})$/i.exec(v);
+      if(m){const nt=NT.includes(readerState().book);const k=(m[1]||(nt?"g":"h")).toUpperCase(),id=k+m[2];if((SD[k.toLowerCase()]||{})[m[2]])return strongSheet(id);out.innerHTML=`<p class="muted">There is no entry ${esc(id)}.</p>`;return}
+      const w=v.toLowerCase().replace(/[^a-z' -]/g,"");if(w.length<2){out.innerHTML=`<p class="muted">Try a longer word.</p>`;return}
+      const re=new RegExp("(^|[^a-z])"+w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"([^a-z]|$)","i"),res=[];
+      for(const k of["g","h"])for(const n in SD[k]){const e=SD[k][n];if(re.test(e[4])||e[1].toLowerCase()===w)res.push([k.toUpperCase()+n,e,(e[4]||"").toLowerCase().split(/[,;]/)[0].trim()===w?0:1])}
+      res.sort((a,b)=>a[2]-b[2]);
+      out.innerHTML=res.length?`<div class="list">${res.slice(0,40).map(([id,e])=>`<button class="row" data-sid="${id}"><div class="main"><div class="t">${esc(e[1])} <span class="muted small">${id}</span></div><div class="s">${sClean(e[3]||e[4])}</div></div></button>`).join("")}</div>${res.length>40?`<p class="small muted" style="margin-top:8px">Showing 40 of ${res.length}. Try a more specific word.</p>`:""}`:`<p class="muted">Nothing found for “${esc(v)}”.</p>`;
+      out.querySelectorAll("[data-sid]").forEach(x=>x.onclick=()=>strongSheet(x.dataset.sid))}
+    s.querySelector("#sl-go").onclick=go;q.addEventListener("keydown",e=>{if(e.key==="Enter")go()})})}
 
 /* ---------- Sheets ---------- */
 function bookPicker(){
@@ -1450,7 +1513,7 @@ function hlNoteSheet(id,fresh){
   });
 }
 let selT;
-document.addEventListener("selectionchange",()=>{clearTimeout(selT);selT=setTimeout(()=>{if(route!=="word"||wordTab!=="read"||sheetEl)return;const sel=getSelection();
+document.addEventListener("selectionchange",()=>{clearTimeout(selT);selT=setTimeout(()=>{if(route!=="word"||wordTab!=="read"||sheetEl||readerState().strongs)return;const sel=getSelection();
   if(sel&&!sel.isCollapsed)selBar();else{const b=document.getElementById("hlbar");if(b&&curSel)hideBar()}},180)});
 addEventListener("scroll",()=>{const b=document.getElementById("hlbar");if(b&&!b.hidden&&!curSel)b.hidden=true},{passive:true});
 document.addEventListener("pointerdown",e=>{const b=document.getElementById("hlbar");if(b&&!b.hidden&&!e.target.closest("#hlbar")&&!e.target.closest("mark[data-hid]")&&!curSel)b.hidden=true});
@@ -1461,6 +1524,7 @@ document.addEventListener("click",async e=>{
   if(b=t.closest("[data-wtab]")){wordTab=b.dataset.wtab;try{localStorage.setItem("truzt-last",JSON.stringify({route,wordTab,at:Date.now()}))}catch(e){}render();return}
   if(b=t.closest("[data-stab]")){studyTab=b.dataset.stab;render();return}
   if(b=t.closest("[data-open-ref]")){openRef(b.dataset.openRef);return}
+  if(b=t.closest("[data-sg]")){strongSheet(b.dataset.sg,b.textContent);return}
   if(t.closest("#hlbar"))return;
   if(b=t.closest("mark[data-hid]")){const sel=getSelection();if(sel&&!sel.isCollapsed)return;markBar(b.dataset.hid,b);return}
   if(b=t.closest("[data-vs]")){const sel=getSelection();if(sel&&!sel.isCollapsed&&String(sel).trim())return;const r=readerState();verseActions(r.book,r.ch,+b.dataset.vs);return}
@@ -1480,6 +1544,8 @@ document.addEventListener("click",async e=>{
     case"nextCh":stepCh(1);break;
     case"hist":histSheet();break;
     case"histBack":{const h=(r.hist||[]).find((x,i)=>i>0&&!(x.book===r.book&&x.ch===r.ch));if(h){planCtx=null;goChapter(h.book,h.ch,h.v,"back")}break}
+    case"strongs":Store.put("settings",{...r,strongs:!r.strongs});render();break;
+    case"sLookup":sLookupSheet();break;
     case"rbg":{const order=["dark","sepia","light"],nx=order[(order.indexOf(r.bg||"dark")+1)%3];Store.put("settings",{...r,bg:nx});render();toast({dark:"Dark page",sepia:"Sepia page",light:"Light page"}[nx]);break}
     case"rfont":{const cur=r.font||"classic";openSheet("Text style",`<p class="small muted" style="margin:0 0 12px">Pick the look that is easiest to read. This applies to the Bible reader.</p>${RFONTS.map(([k,n,d])=>`<button class="row rfopt ${k===cur?"on":""}" data-font="${k}"><div class="main"><div class="t" style="font:600 16px var(--display)">${n} <span class="small muted" style="font-weight:500">${d}</span></div><div class="rfs rf-${k}">In the beginning God created the heaven and the earth.</div></div>${k===cur?ic("check"):""}</button>`).join("")}`,s=>{s.querySelectorAll("[data-font]").forEach(x=>x.onclick=()=>{Store.put("settings",{...readerState(),font:x.dataset.font});closeSheet();render()})});break}
     case"fs-":case"fs+":Store.put("settings",{...r,size:Math.min(28,Math.max(16,(r.size||20)+(b.dataset.act==="fs+"?2:-2)))});render();break;
@@ -2628,7 +2694,7 @@ document.addEventListener("click",e=>{
 /* ===== Welcome tour ===== */
 const TOUR=[
  {i:"book",t:"Welcome to Truzt",d:"A quiet place to remember what God is doing, grow in His Word, and keep walking. This quick tour takes about a minute."},
- {i:"sun",t:"Start each day in the Word",d:"Home shows Scripture for today in the King James Version. Tap “Hide in my heart” to memorize it, or save it, reflect, and write a study note. The Word tab holds the whole Bible: pick a text style with Aa, and mark chapters read to build your streak, shown in the flame at the top right. The person icon next to it opens Settings."},
+ {i:"sun",t:"Start each day in the Word",d:"Home shows Scripture for today in the King James Version. Tap “Hide in my heart” to memorize it, or save it, reflect, and write a study note. The Word tab holds the whole Bible: pick a text style with Aa, and turn on Strong's to tap any word and see the original Greek or Hebrew, and mark chapters read to build your streak, shown in the flame at the top right. The person icon next to it opens Settings."},
  {i:"flame",t:"Bring it all to God",d:"Add prayer requests and mark them answered. Start a small prayer circle with friends. Raise altars: moments you never want to forget about God's faithfulness."},
  {i:"archive",t:"Keep what you learn",d:"After Sunday or Wednesday service, tap Save Sermon on Home. The Archive keeps sermons, notes and files, and you can take a photo of paperwork with your camera."},
  {i:"people",t:"Pray with others",d:"In Community, share a prayer request (or post it anonymously), tap Lift up to pray, and tap Encourage to leave a kind word. Add friends and send messages. The bell tells you when someone lifts up or encourages your request."},
