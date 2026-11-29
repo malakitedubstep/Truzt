@@ -641,6 +641,8 @@ html{background:#080a0d}
 .hstreak svg.i{width:16px;height:16px}.hstreak b{color:var(--ink)}
 .hstreak.on{border-color:var(--line2);background:linear-gradient(180deg,rgba(198,172,112,.18),rgba(198,172,112,.05))}.hstreak.on svg.i{color:var(--goldtext)}
 .brand{letter-spacing:.16em!important}
+.top .tl::before{display:none!important}
+.top .tl{margin-bottom:0}
 </style>
 </head>
 <body>
@@ -904,7 +906,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v5.2-header",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v5.2.1-header",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
