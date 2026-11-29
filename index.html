@@ -873,7 +873,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v4.4-churches",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v4.5-profilenudge",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -2298,18 +2298,19 @@ function viewCommunity(){
   if(!COM.me)return hd+`<section class="panel"><div class="ph"><span class="ic">${ic("people")}</span><div class="grow"><h3>Join the community</h3></div></div><p class="muted" style="margin-bottom:14px">A place to ask for prayer and pray for others. Your private entries stay private. Only what you post here is shared, with your name or anonymously.</p><button class="btn primary block" data-x="comJoin">Join Community</button></section>`;
   if(COM.chat)return comChatView();
   const segs=`<div class="segs">${[["feed","Prayer feed"],["friends","Friends"],["msgs","Messages"]].map(([k,t])=>`<button class="seg ${COM.tab===k?"on":""}" data-x="comTab" data-t="${k}">${t}${k==="msgs"&&COM.unread?`<span class="badge">${COM.unread}</span>`:""}</button>`).join("")}</div>`;
+  const inc=comIncomplete();
+  const mine=`<button class="panel myprof" data-x="comMine" style="margin-bottom:12px">${avh(COM.me.display_name,COM.me.avatar_thumb)}<div class="grow"><b>My profile</b><div class="small muted">${inc?"Add a photo, church and a few words":(COM.me.is_public?"Public":"Private")+" · View and edit"}</div></div>${inc?`<span class="chip gold">Finish</span>`:""}${ic("chev")}</button>`;
   let body="";
   if(COM.tab==="feed")body=`<button class="panel composer" data-x="comPost">${avh(COM.me.display_name,COM.me.avatar_thumb)}<span class="muted">Share a prayer request…</span></button>
     ${COM.feed.length?COM.feed.map(comCard).join(""):`<div class="empty">No requests yet. Be the first to share one.</div>`}
     ${COM.feedDone?"":`<button class="btn block" data-x="comMore">Load more</button>`}
     <p class="small muted" style="text-align:center;margin:18px 0 0">In an emergency call 911. For emotional crisis in the US, call or text 988.</p>`;
   else{if(!COM.fLoaded)comFriends().then(comRe);body=COM.tab==="friends"?comFriendsView():comMsgsView()}
-  return hd+segs+body}
+  return hd+mine+segs+body}
 function personRow(p,right){return `<div class="row prow">${avh(p.display_name,p.avatar_thumb)}<div class="main"><button class="pname linkish" data-x="comPerson" data-id="${esc(p.user_id)}">${esc(p.display_name)}</button><div class="small muted">@${esc(p.username)}${p.church?` · ${esc(p.church)}`:""}</div></div>${right||""}</div>`}
 function comFriendsView(){
   const inc=COM.friends.filter(f=>f.status==="incoming"),fr=COM.friends.filter(f=>f.status==="friend"),out=COM.friends.filter(f=>f.status==="outgoing");
-  const me=COM.me;return `<button class="panel myprof" data-x="comProfile">${avh(me.display_name,me.avatar_thumb)}<div class="grow"><b>${esc(me.display_name)}</b><div class="small muted">${me.is_public?"Public profile":"Private profile"} · Edit</div></div>${ic("chev")}</button>
-  <div class="field"><label for="cq">Find people</label><input type="text" id="cq" placeholder="Name, username or church" value="${esc(COM.q)}" autocomplete="off" autocapitalize="none"></div>
+  return `<div class="field"><label for="cq">Find people</label><input type="text" id="cq" placeholder="Name, username or church" value="${esc(COM.q)}" autocomplete="off" autocapitalize="none"></div>
   <div id="cres">${COM.q.trim().length>=2?comResults():""}</div>
   <div class="field"><label for="cqc">Find a church</label><input type="text" id="cqc" placeholder="Church name, city or ZIP" value="${esc(COM.cq||"")}" autocomplete="off"></div>
   <div id="cchres">${(COM.cq||"").trim().length>=2?churchResults():""}</div>
@@ -2425,6 +2426,12 @@ function churchFinder(box,onPick,onCancel){
   $("#chn").focus()}
 async function churchSheet(id,name,addr){const {data,error}=await Store.sb.rpc("church_members",{p_church:id});const list=data||[];
   openSheet(name,`<p class="small muted" style="margin:0 0 12px">${esc(addr||"")}</p>${error?`<div class="empty">Couldn't load. Try again.</div>`:list.length?`<div class="label" style="margin-bottom:8px">${list.length} ${list.length===1?"person":"people"} with a public profile</div>`+list.map(p=>personRow(p,p.relation==="self"?`<span class="small muted">You</span>`:p.relation==="friend"?`<span class="small muted">Friends</span>`:p.relation==="sent"?`<span class="small muted">Sent</span>`:p.relation==="received"?`<button class="btn primary" data-x="comAcc" data-id="${esc(p.user_id)}">Accept</button>`:`<button class="btn" data-x="comAdd2" data-id="${esc(p.user_id)}">${ic("plus")}Add</button>`)).join(""):`<div class="empty">No one here yet.</div>`}`)}
+const comIncomplete=()=>{const m=COM.me;return !!m&&!(m.avatar_thumb||m.avatar||m.church_id||(m.bio&&m.bio.trim()))};
+X.comMine=()=>X.comPerson({dataset:{id:COM.uid}});
+function comNudge(){if(COM.nudged||!COM.me||COM.chat||!comIncomplete())return;if(document.querySelector(".sheet"))return;COM.nudged=true;
+  setTimeout(()=>{if(route!=="community"||document.querySelector(".sheet")||!comIncomplete())return;
+    openSheet("Finish your profile",`<div class="profhead">${avh(COM.me.display_name,null,"big")}</div><p style="text-align:center;margin:12px 0 4px">Add a photo, the church you attend and a few words about you, so friends from your church can find you.</p><p class="small muted" style="text-align:center;margin:0 0 16px">You choose whether your profile is public or private.</p><button class="btn primary block" id="nd-go">Set up my profile</button><button class="btn block" id="nd-x" style="margin-top:10px">Not now</button>`,()=>{$("#nd-go").onclick=()=>{closeSheet();setTimeout(X.comProfile,60)};$("#nd-x").onclick=closeSheet})},500)}
+AFTER.push(()=>{if(route==="community")comNudge()});
 X.comChurch=b=>churchSheet(b.dataset.id,b.dataset.name,b.dataset.addr);
 function churchResults(){if(COM.chs===null)return `<div class="small muted">Searching…</div>`;if(!COM.chs.length)return `<div class="small muted">No churches found with public members yet.</div>`;
   return COM.chs.map(c=>`<button class="row" data-x="comChurch" data-id="${esc(c.id)}" data-name="${esc(c.name)}" data-addr="${esc(c.address)}"><div class="main"><div class="t">${esc(c.name)}</div><div class="s">${esc(c.address)}</div></div><span class="chip gold">${c.members}</span></button>`).join("")}
