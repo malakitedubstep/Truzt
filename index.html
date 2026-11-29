@@ -686,6 +686,15 @@ body{font-family:var(--sans);letter-spacing:0}
 .mav-i{background:linear-gradient(145deg,rgba(198,172,112,.28),rgba(198,172,112,.08));color:var(--gold);font-weight:700;font-family:var(--sans)}
 .row .mav{margin-right:2px}
 .mbtns{display:flex;flex-wrap:wrap;gap:8px}.mbtns .btn{flex:1 1 auto;min-width:92px;text-decoration:none;justify-content:center}
+
+.wsh{font-size:1.2rem;margin:20px 0 8px;padding-top:14px;border-top:1px solid var(--line)}
+.schip.wsf{color:var(--muted);border-color:var(--line)}.schip.wsf.on{color:var(--gold);border-color:var(--line2);background:rgba(198,172,112,.1)}
+.wskey{border:1px solid var(--line);border-radius:14px;margin:6px 0;background:rgba(255,255,255,.03)}
+.wskey.wskeytop{border-color:var(--line2);background:rgba(198,172,112,.07)}
+.wskey summary{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;list-style:none}.wskey summary::-webkit-details-marker{display:none}
+.wsk-t{font-weight:600}.wsk-n{font-size:13px;color:var(--muted);white-space:nowrap}
+.wsk-b{padding:0 14px 12px}.wsk-v{display:flex;gap:6px;align-items:flex-start;border-top:1px solid var(--line);padding:8px 0}
+.wsk-r{flex:1;text-align:left;background:none;border:0;color:var(--ink);font:500 15px/1.5 var(--serif);padding:0;cursor:pointer}.wsk-r b{color:var(--gold);font:600 12px var(--sans);margin-right:4px}
 </style>
 </head>
 <body>
@@ -989,7 +998,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v6.1-help",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v6.2-keych",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -1471,9 +1480,9 @@ function wsFind(v){
   const re=new RegExp("(^|[^a-z])"+w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"([^a-z]|$)","i"),res=[];
   for(const k of["g","h"])for(const n in SD[k]){const e=SD[k][n];if(re.test(e[4])||e[1].toLowerCase()===w)res.push([k.toUpperCase()+n,e,(e[4]||"").toLowerCase().split(/[,;]/)[0].trim()===w?0:1])}
   return res.sort((a,b)=>a[2]-b[2]).slice(0,60)}
-function wsCreate(sids,title,ref){
+function wsCreate(sids,title,ref,word){
   const same=Store.all("wstudies").find(s=>s.sids.length===sids.length&&sids.every(i=>s.sids.includes(i)));
-  let st=same;if(!st){st={id:uid(),title,sids,verses:[],ans:{},createdAt:today()}}
+  let st=same;if(!st){st={id:uid(),title,sids,verses:[],ans:{},createdAt:today(),word:word||""}}else if(word&&!st.word)st.word=word;
   if(ref&&!st.verses.some(v=>v.ref===ref))st.verses.push({ref});
   Store.put("wstudies",st);return st}
 function wsList(){
@@ -1498,7 +1507,7 @@ function wsNewSheet(pre){
       if(r.length===1&&/^[gh]?\d+$/i.test(v.trim())){pick.set(r[0][0],1)}upd()}
     s.querySelector("#wn-find").onclick=find;q.addEventListener("keydown",e=>{if(e.key==="Enter")find()});
     go.onclick=()=>{const ids=[...pick.keys()],e=(SD[ids[0][0]==="G"?"g":"h"]||{})[ids[0].slice(1)];
-      const t=/^[gh]?\d+$/i.test(word)?(e?e[1]:ids[0]):(word.charAt(0).toUpperCase()+word.slice(1));const st=wsCreate(ids,t);wsSheet(st.id)};
+      const t=/^[gh]?\d+$/i.test(word)?(e?e[1]:ids[0]):(word.charAt(0).toUpperCase()+word.slice(1));const st=wsCreate(ids,t,null,/^[gh]?\d+$/i.test(word)?"":word.toLowerCase().replace(/[^a-z]/g,""));wsSheet(st.id)};
     if(pre){q.value=pre;find()}})}
 function wsBars(rows){const mx=Math.max(1,...rows.map(r=>r[1]));return rows.map(([n,c])=>`<div class="wsb"><span>${esc(n)}</span><i style="--w:${Math.round(c/mx*100)}%"></i><b>${c}</b></div>`).join("")}
 function wsVerseBox(label,h){if(!h)return"";const ref=wsRef(h);return `<button class="wsv" data-open-ref="${esc(ref)}"><span class="label">${label}</span><b>${esc(ref)}</b><span class="serif">${esc(wsText(ref))}</span></button>`}
@@ -1512,14 +1521,17 @@ async function wsSheet(id){
     s._flush=()=>{if(saveT!==null)flush()};
     const later=()=>{clearTimeout(saveT);saveT=setTimeout(flush,700)};
     function draw(){
-      st=Store.get("wstudies",id)||st;const S=wsStats(st);
+      st=Store.get("wstudies",id)||st;if(st.word===undefined&&/^[A-Za-z]+$/.test(st.title))st.word=st.title.toLowerCase();const S=wsStats(st);
       const grp={};WS_Q.forEach(q=>(grp[q[0]]=grp[q[0]]||[]).push(q));
       body.innerHTML=`<div class="field"><label for="ws-title">Study name</label><input type="text" id="ws-title" value="${esc(st.title)}" maxlength="60"></div>
+      <h3 class="serif wsh">In the English Bible</h3><div id="ws-eng">${wsEngHtml(st)}</div>
+      <h3 class="serif wsh">In the original language</h3>
       <div class="label" style="margin-top:6px">The original words</div>${st.sids.map(i=>sCard(i,true)).join("")}
       <div class="label" style="margin-top:18px">By the numbers</div>
       <p class="wssum"><b>${S.all.length}</b> verse${S.all.length===1?"":"s"} in all: <b>${S.ot}</b> in the Old Testament, <b>${S.nt}</b> in the New.</p>
       ${S.per.length>1?`<div class="small muted" style="margin-bottom:8px">${S.per.map(p=>`${p.id}: ${p.h.length} (OT ${p.ot}, NT ${p.nt})`).join(" · ")}</div>`:""}
       ${S.all.length?`<div class="wsbars">${wsBars(S.sect)}</div><details class="wsd"><summary>Every book</summary><div class="sfl">${S.books.map(([b,c])=>`<button class="schip" data-open-ref="${esc(b+" 1")}">${esc(b)} ${c}</button>`).join("")}</div></details>`:`<p class="muted">This word isn't tagged in the KJV text.</p>`}
+      ${S.all.length?`<div class="label" style="margin-top:18px">Key chapters</div>${wsKeyHtml(S.all.map(h=>[h[0],h[1],h[2],1]))}`:""}
       ${S.all.length?`<div class="label" style="margin-top:18px">First and last mention</div>${wsVerseBox("First",S.first)}${S.all.length>1?wsVerseBox("Last",S.last):""}`:""}
       ${S.ren.length?`<div class="label" style="margin-top:18px">How the KJV words it</div><div class="sfl">${S.ren.map(([w,n])=>`<span class="chip gold">${esc(w)} · ${n}</span>`).join("")}</div><p class="small muted" style="margin-top:6px">Counted from tagged phrases, so a phrase can include small helper words.</p>`:""}
       <div class="label" style="margin-top:18px">Verses in this study</div>
@@ -1530,6 +1542,12 @@ async function wsSheet(id){
       <div style="height:8px"></div>
       <button class="btn danger block" id="ws-del">Delete this study</button>`;
       body.querySelectorAll("[data-wq],#ws-title").forEach(x=>x.addEventListener("input",later));
+      const wg=()=>{flush();const v=(body.querySelector("#ws-word").value||"").toLowerCase().replace(/[^a-z]/g,"");st.word=v;st.xforms=[];st.iforms=[];Store.put("wstudies",st);draw()};
+      const wgb=body.querySelector("#ws-wgo");if(wgb){wgb.onclick=wg;body.querySelector("#ws-word").addEventListener("keydown",e=>{if(e.key==="Enter")wg()})}
+      body.querySelectorAll("[data-wf]").forEach(x=>x.onclick=()=>{flush();const f=x.dataset.wf,def=x.dataset.def==="1";
+        if(def){const a=new Set(st.xforms||[]);a.has(f)?a.delete(f):a.add(f);st.xforms=[...a]}else{const a=new Set(st.iforms||[]);a.has(f)?a.delete(f):a.add(f);st.iforms=[...a]}
+        Store.put("wstudies",st);const y=s.querySelector(".sb").scrollTop;draw();s.querySelector(".sb").scrollTop=y});
+      body.querySelectorAll("[data-wadd]").forEach(x=>x.onclick=e=>{e.preventDefault();flush();const r=x.dataset.wadd;if(st.verses.some(v=>v.ref===r))return toast("Already in this study");st.verses.push({ref:r});Store.put("wstudies",st);x.disabled=true;toast(r+" added")});
       body.querySelectorAll("[data-wsx]").forEach(x=>x.onclick=()=>{flush();st.verses.splice(+x.dataset.wsx,1);Store.put("wstudies",st);draw()});
       body.querySelector("#ws-add").onclick=()=>{flush();wsAddSheet(id)};
       body.querySelectorAll("[data-wsto]").forEach(x=>x.onclick=()=>{flush();const k=x.dataset.wsto,t=((st.ans||{})[k]||"").trim();
@@ -1544,8 +1562,48 @@ async function wsSheet(id){
     else loadKJV().then(()=>{if(sheetEl===s)draw()});
     if(!need&&KJV.state==="ready")draw();
   })}
+/* ---- English word counts and key chapters ---- */
+const WS_SUF_W=["s","es","d","ed","ing","eth","est","st","th","ful","fully","fulness","less","ly","ness","er","ers","able","ably","n"];
+const WS_SUF_P=["ious","iously","iousness","ies","ied","iest","ier","iness","ily","iful","ifully","iless","ing","ed","eth","est","ous","ously","able","ably","ation","ations","ive","ively","s","es","ful","fulness","eful","ely","ers","er"];
+let wsTok=null;
+function wsTokens(){if(wsTok)return wsTok;const F=wsFlatten();if(!F)return null;const m=new Map();for(const x of F){const ws=x[2].match(/[a-z]+/g);if(ws)for(const w of ws)m.set(w,(m.get(w)||0)+1)}return wsTok=m}
+function wsStem(w){if(w.length<4)return w;if(/ies$/.test(w)&&w.length>4)return w.slice(0,-3);if(/[ey]$/.test(w))return w.slice(0,-1);return w}
+function wsForms(word){
+  const w=String(word||"").toLowerCase().replace(/[^a-z]/g,""),T=wsTokens();if(!w||!T)return[];const p=wsStem(w),out=[];
+  for(const [t,n] of T){if(!t.startsWith(p))continue;const on=t===w||(t.startsWith(w)&&WS_SUF_W.includes(t.slice(w.length)))||(p!==w&&WS_SUF_P.includes(t.slice(p.length))&&(!/y$/.test(w)||t[p.length]==="i"));
+    if(on||t.startsWith(w))out.push([t,n,on])}
+  return out.sort((a,b)=>(b[2]-a[2])||b[1]-a[1]).slice(0,30)}
+function wsEng(st){
+  const word=st.word;if(!word)return null;const forms=wsForms(word);if(!forms.length)return{word,forms,hits:[],tot:0};
+  const x=new Set(st.xforms||[]),use=forms.filter(f=>(f[2]&&!x.has(f[0]))||(!f[2]&&(st.iforms||[]).includes(f[0]))).map(f=>f[0]);
+  if(!use.length)return{word,forms,use,hits:[],tot:0,per:{}};
+  const re=new RegExp("\\b("+use.join("|")+")\\b","g"),hits=[],per={};let tot=0;
+  wsFlatten().forEach((v,i)=>{const m=v[2].match(re);if(m){hits.push([v[3],v[4],v[5],m.length]);tot+=m.length;m.forEach(w=>per[w]=(per[w]||0)+1)}});
+  const ot=hits.filter(h=>h[0]<39);
+  return{word,forms,use,hits,tot,per,ot:ot.length,otN:ot.reduce((a,h)=>a+h[3],0),nt:hits.length-ot.length,ntN:tot-ot.reduce((a,h)=>a+h[3],0)}}
+function wsKeyCh(hits){
+  const m=new Map();hits.forEach(h=>{const k=h[0]*1000+h[1];const e=m.get(k)||{b:h[0],c:h[1],v:[],n:0};e.v.push(h[2]);e.n+=h[3]||1;m.set(k,e)});
+  const L=[...m.values()].sort((a,b)=>b.v.length-a.v.length||b.n-a.n||a.b-b.b||a.c-b.c);
+  return L.filter(e=>e.v.length>=2).slice(0,6)}
+function wsKeyHtml(hits,label){
+  const K=wsKeyCh(hits),total=hits.length;if(!K.length)return`<p class="small muted">No chapter uses it more than once.</p>`;
+  return `<p class="small muted" style="margin:0 0 8px;line-height:1.5">Chapters where it shows up again and again. God often explains a word most fully where He repeats it.</p>`+K.map((e,i)=>{const bk=BOOKS[e.b][0],pct=Math.round(e.v.length/total*100);
+   return `<details class="wskey${i===0&&e.v.length>=3?" wskeytop":""}"><summary><span class="wsk-t">${i===0&&e.v.length>=3?`<span class="chip gold">Key chapter</span> `:""}${esc(bk)} ${e.c}</span><span class="wsk-n">${e.v.length} verse${e.v.length===1?"":"s"}${e.n>e.v.length?` · ${e.n}×`:""} · ${pct}%</span></summary>
+   <div class="wsk-b">${e.v.sort((a,b)=>a-b).map(v=>{const ref=`${bk} ${e.c}:${v}`;return `<div class="wsk-v"><button class="wsk-r" data-open-ref="${esc(ref)}"><b>${e.c}:${v}</b> ${esc(wsText(ref))}</button><button class="iconbtn" data-wadd="${esc(ref)}" aria-label="Add ${esc(ref)} to this study">${ic("plus")}</button></div>`}).join("")}
+   <button class="btn block" data-open-ref="${esc(bk+" "+e.c)}" style="margin-top:8px">Read ${esc(bk)} ${e.c}</button></div></details>`}).join("")}
+function wsEngHtml(st){
+  if(KJV.state!=="ready")return`<p class="muted small">Loading the Bible text…</p>`;
+  const E=wsEng(st);
+  const field=`<div class="field" style="margin-bottom:8px"><label for="ws-word">English word to count</label><div style="display:flex;gap:8px"><input type="text" id="ws-word" value="${esc(st.word||"")}" placeholder="e.g. grace" autocapitalize="off"><button class="btn" id="ws-wgo">Count</button></div></div>`;
+  if(!E)return field+`<p class="small muted">Type an English word to count every form of it in the KJV.</p>`;
+  if(!E.forms.length)return field+`<p class="muted small">“${esc(E.word)}” isn't in the KJV. Try another spelling.</p>`;
+  return field+`<div class="label" style="margin-top:4px">Forms of the word</div><p class="small muted" style="margin:0 0 6px">Tap to include or leave out a form.</p>
+   <div class="sfl" style="margin-top:0">${E.forms.map(([t,n,on])=>{const sel=E.use.includes(t);return `<button class="schip wsf ${sel?"on":""}" data-wf="${esc(t)}" data-def="${on?1:0}" aria-pressed="${sel}">${esc(t)} · ${n}</button>`}).join("")}</div>
+   ${E.hits.length?`<p class="wssum" style="margin-top:12px"><b>${E.tot}</b> time${E.tot===1?"":"s"} in <b>${E.hits.length}</b> verse${E.hits.length===1?"":"s"}: ${E.otN} in the Old Testament, ${E.ntN} in the New.</p>
+   <div class="label" style="margin-top:14px">Key chapters</div>${wsKeyHtml(E.hits)}
+   <div class="label" style="margin-top:14px">First and last time it appears</div>${wsVerseBox("First",[E.hits[0][0],E.hits[0][1],E.hits[0][2]])}${E.hits.length>1?wsVerseBox("Last",[E.hits.at(-1)[0],E.hits.at(-1)[1],E.hits.at(-1)[2]]):""}`:`<p class="muted small">Pick at least one form above.</p>`}`}
 let wsFlat=null;
-function wsFlatten(){if(wsFlat||KJV.state!=="ready")return wsFlat;wsFlat=[];BOOKS.forEach(([b])=>{const chs=KJV.ch[b]||{};Object.keys(chs).map(Number).sort((a,b)=>a-b).forEach(c=>chs[c].forEach(([n,t])=>{const p=plainV(t);wsFlat.push([`${b} ${c}:${n}`,p,p.toLowerCase()])}))});return wsFlat}
+function wsFlatten(){if(wsFlat||KJV.state!=="ready")return wsFlat;wsFlat=[];BOOKS.forEach(([b],bi)=>{const chs=KJV.ch[b]||{};Object.keys(chs).map(Number).sort((a,b)=>a-b).forEach(c=>chs[c].forEach(([n,t])=>{const p=plainV(t);wsFlat.push([`${b} ${c}:${n}`,p,p.toLowerCase(),bi,c,n])}))});return wsFlat}
 function wsAddSheet(id){
   const st=Store.get("wstudies",id);if(!st)return;const have=new Set(st.verses.map(v=>v.ref)),sel=new Set();let tab="word",q="",lim=40;
   openSheet("Add verses",`<div class="segs" id="wa-t"><button class="seg on" data-t="word">Where this word appears</button><button class="seg" data-t="search">Search the Bible</button></div>
