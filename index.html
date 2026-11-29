@@ -877,7 +877,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v4.6-sermon",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v4.7-tour",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -2533,11 +2533,14 @@ document.addEventListener("click",e=>{
 
 /* ===== Welcome tour ===== */
 const TOUR=[
- {i:"book",t:"Welcome to Truzt",d:"A quiet place to remember what God is doing, grow in His Word, and keep walking. This quick tour takes under a minute."},
- {i:"sun",t:"Start each day in the Word",d:"Home gives you Scripture for today. Save it, reflect on it, or tap “Hide in my heart” to memorize it with practice."},
- {i:"flame",t:"Bring it all to God",d:"Add prayer requests, mark them answered, and raise altars: moments you never want to forget about God's faithfulness."},
- {i:"compass",t:"See how you are growing",d:"My Walk tracks your habits and the weekly rhythm. The Vision and Stewardship pages keep your goals in front of you."},
- {i:"heart",t:"Tell us what you think",d:"Tap the Feedback button anytime. Your entries are private to your account, and your feedback shapes what we build next."}
+ {i:"book",t:"Welcome to Truzt",d:"A quiet place to remember what God is doing, grow in His Word, and keep walking. This quick tour takes about a minute."},
+ {i:"sun",t:"Start each day in the Word",d:"Home shows Scripture for today in the King James Version. Tap “Hide in my heart” to memorize it, or save it, reflect, and write a study note. The Word tab holds the whole Bible to read and search."},
+ {i:"flame",t:"Bring it all to God",d:"Add prayer requests and mark them answered. Start a small prayer circle with friends. Raise altars: moments you never want to forget about God's faithfulness."},
+ {i:"archive",t:"Keep what you learn",d:"After Sunday or Wednesday service, tap Save Sermon on Home. The Archive keeps sermons, notes and files, and you can take a photo of paperwork with your camera."},
+ {i:"people",t:"Pray with others",d:"In Community, share a prayer request (or post it anonymously), tap Lift up to pray for someone, add friends and send messages. Your messages are the speech bubble next to the bell."},
+ {i:"heart",t:"Make your profile",d:"In Community, tap My profile to add a photo, your church (a real church with an address) and your ministries. Public lets people from your church find you. Private shows only your name."},
+ {i:"compass",t:"See how you are growing",d:"My Walk tracks your daily check-in and weekly rhythm. The Vision keeps your goals in front of you, Stewardship tracks giving, and Fellowship holds the people you are praying for."},
+ {i:"gear",t:"Make it yours",d:"Settings has a dark or light look and an optional 4-digit app lock. Your private entries stay private to your account. Tap Send feedback in More anytime: it shapes what gets built next."}
 ];
 function tourSheet(n){
   n=n||0;const st=TOUR[n],last=n===TOUR.length-1;
