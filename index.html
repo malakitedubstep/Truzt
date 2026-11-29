@@ -681,6 +681,11 @@ body{font-family:var(--sans);letter-spacing:0}
 .wsv .label{display:block;margin-bottom:2px}.wsv b{display:block;color:var(--gold);font:600 14px var(--sans);margin-bottom:4px}.wsv .serif{font-size:16px;line-height:1.5}
 .howl{margin:0 0 12px;padding-left:20px;line-height:1.55}.howl li{margin:0 0 8px}
 .howtip{margin:12px 0;padding:12px 14px;border-radius:14px;border:1px solid var(--line2);background:rgba(198,172,112,.08);font-size:14px;line-height:1.5}
+
+.mav{border-radius:50%;object-fit:cover;flex:0 0 auto;border:1px solid var(--line2);display:inline-grid;place-items:center}
+.mav-i{background:linear-gradient(145deg,rgba(198,172,112,.28),rgba(198,172,112,.08));color:var(--gold);font-weight:700;font-family:var(--sans)}
+.row .mav{margin-right:2px}
+.mbtns{display:flex;flex-wrap:wrap;gap:8px}.mbtns .btn{flex:1 1 auto;min-width:92px;text-decoration:none;justify-content:center}
 </style>
 </head>
 <body>
@@ -786,7 +791,7 @@ const VERSES=[
  ["Zephaniah 3:17","The LORD thy God in the midst of thee is mighty; he will save, he will rejoice over thee with joy; he will rest in his love, he will joy over thee with singing."],
  ["John 14:6","Jesus saith unto him, I am the way, the truth, and the life: no man cometh unto the Father, but by me."]
 ];
-const CATS=["Family","Salvation","Church","Personal","Healing","Provision","Friends","Ministry"];
+const CATS=["Family","Salvation","Church","Personal","Healing","Provision","Friends","Ministry","Missionaries"];
 const ALTAR_CATS=["Answered prayer","Provision","Difficult season","Lesson learned","Important Scripture","Conviction","Spiritual milestone"];
 const REFLECT_Q=[["learned","What did I learn from Scripture?"],["convicted","What did I feel convicted about?"],["sawGod","What did I see God do?"],["remember","What do I need to remember?"],["apply","What do I want to apply today?"]];
 const MEM_STATUS=["New","Learning","Practicing","Memorized"];
@@ -811,7 +816,7 @@ function toast(msg){let t=$(".toast");if(!t){t=document.createElement("div");t.c
    1. Supabase (when window.TRUZT_CONFIG is set — your free GitHub Pages + Supabase setup)
    2. Claude artifact database (private to you, when hosted on Claude)
    3. This device's browser storage (fallback + offline cache) */
-const COLS=["reflections","prayers","altars","verses","saved","settings","reading","plans","notes","highlights","church","churchst","feedback","vision","walk","sundays","give","archive","chunks","people","wstudies"];
+const COLS=["reflections","prayers","altars","verses","saved","settings","reading","plans","notes","highlights","church","churchst","feedback","vision","walk","sundays","give","archive","chunks","people","wstudies","missionaries","mreports"];
 const LS="truzt-v1";
 /* Claude's database allows only letters, digits and _ - . ~ : @ + in ids (refs like "John 3:16" have spaces). */
 const safeId=id=>encodeURIComponent(String(id)).replace(/[!'()*]/g,c=>"%"+c.charCodeAt(0).toString(16).toUpperCase()).replace(/%/g,"~");
@@ -953,7 +958,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v5.7-wsfix",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v5.8-missions",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -1584,6 +1589,108 @@ function howSheet(i){const L=HOW[i];
     const box=s.querySelector("#c2c-box");if(box)box.addEventListener("click",e=>{const b=e.target.closest("[data-c2c]");if(!b)return;const cur=Store.get("settings","c2c")||{id:"c2c",done:{}};cur.done={...cur.done,[b.dataset.c2c]:!cur.done[b.dataset.c2c]};Store.put("settings",cur);box.innerHTML=c2cHtml()})})}
 function howList(){return `<p class="muted small" style="margin:0 0 12px;line-height:1.5">New to Bible study? These short lessons turn the big church words into simple steps you can do on your own.</p><div class="list">${HOW.map((L,i)=>`<button class="row" data-how-open="${i}"><div class="main"><div class="t">${esc(L.t)}</div><div class="small muted">${esc(L.s)}</div></div></button>`).join("")}</div>`}
 
+/* ---------- Missionaries ---------- */
+const mSafe=u=>{u=String(u||"").trim();if(!u)return"";if(/^(https?:|mailto:|tel:)/i.test(u))return u;if(/^[\w.+-]+@[\w-]+\.[\w.]+$/.test(u))return"mailto:"+u;if(/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(u))return"https://"+u;return""};
+const mInit=n=>String(n||"?").split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join("");
+const mAv=(m,sz)=>m.photo?`<img class="mav" src="${esc(m.photo)}" alt="" style="width:${sz}px;height:${sz}px">`:`<span class="mav mav-i" style="width:${sz}px;height:${sz}px;font-size:${Math.round(sz*.36)}px">${esc(mInit(m.name))}</span>`;
+const mPrayers=id=>Store.all("prayers").filter(p=>p.missionaryId===id);
+const mReports=id=>Store.all("mreports").filter(r=>r.mid===id).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+async function mShrink(f,max){const u=URL.createObjectURL(f);try{const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u});const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.82)}finally{URL.revokeObjectURL(u)}}
+function viewMissions(){
+  const L=Store.all("missionaries").sort((a,b)=>a.name.localeCompare(b.name));
+  return band("mountains","Missionaries","“How shall they preach, except they be sent?”","","Romans 10:15")+`
+  <p class="muted small" style="margin:0 0 12px;line-height:1.5">Keep the missionaries you support in one place: their updates, prayer requests, and how to give and stay in touch. Their prayer requests also appear in Prayer under Missionaries.</p>
+  ${L.length?`<div class="list">${L.map(m=>{const open=mPrayers(m.id).filter(p=>p.status!=="answered").length,last=mReports(m.id)[0];return `<button class="row" data-mopen="${m.id}">${mAv(m,46)}<div class="main"><div class="t">${esc(m.name)}</div><div class="s">${esc([m.field,m.org].filter(Boolean).join(" · "))}</div><div class="small muted">${open} prayer request${open===1?"":"s"}${last?` · last update ${fmt(last.date)}`:""}</div></div>${ic("chev")}</button>`}).join("")}</div>`:`<div class="empty">Add a missionary you pray for or support. You can paste their prayer letter, save their reports, and keep their giving link handy.</div>`}
+  <button class="btn primary block" data-mnew style="margin-top:14px">${ic("plus")}Add a missionary</button>`}
+const MFIELDS=[["name","Name","text","e.g. The Smith family"],["field","Where they serve","text","Country or region"],["org","Mission agency or organization","text",""],["church","Sending church","text",""],["ministry","Their ministry","area","What they do and who they reach"],["family","Family","text","Spouse and children's names"],["give","Giving link","url","https://"],["website","Website","url","https://"],["newsletter","Newsletter sign-up link","url","https://"],["social","Social media link","url","https://"],["email","Email","email",""],["phone","Phone or WhatsApp","tel",""],["mail","Mailing address","area","For letters and care packages"],["notes","My notes","area","Birthdays, needs, how you met"]];
+function mEditSheet(id){
+  const m=id?Store.get("missionaries",id):null,d=m||{};let photo=d.photo||null;
+  openSheet(m?"Edit missionary":"Add a missionary",`
+   <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px"><span id="me-av">${mAv({...d,photo},72)}</span><div style="display:flex;flex-direction:column;gap:6px"><label class="btn" for="me-ph">${photo?"Change photo":"Add a photo"}</label>${photo?`<button class="linkbtn" id="me-rm" style="text-align:left">Remove photo</button>`:""}</div><input type="file" id="me-ph" class="srfile" accept="image/*"></div>
+   ${MFIELDS.map(([k,l,t,ph])=>`<div class="field"><label for="me-${k}">${l}</label>${t==="area"?`<textarea id="me-${k}" rows="3" placeholder="${esc(ph)}">${esc(d[k]||"")}</textarea>`:`<input type="${t==="url"?"text":t}" ${t==="url"?'inputmode="url" autocapitalize="off"':""} id="me-${k}" value="${esc(d[k]||"")}" placeholder="${esc(ph)}">`}</div>`).join("")}
+   <button class="btn primary block" id="me-s">${ic("check")}${m?"Save":"Add missionary"}</button>${m?`<button class="btn danger block" id="me-d" style="margin-top:10px">Delete missionary</button>`:""}`,s=>{
+    const drawAv=()=>{s.querySelector("#me-av").innerHTML=mAv({...d,name:s.querySelector("#me-name").value||d.name,photo},72)};
+    s.querySelector("#me-ph").onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;try{photo=await mShrink(f,360);drawAv()}catch(err){toast("Couldn't read that picture.")}};
+    const rm=s.querySelector("#me-rm");if(rm)rm.onclick=()=>{photo=null;drawAv();rm.remove()};
+    s.querySelector("#me-s").onclick=()=>{const o={...(m||{id:uid(),createdAt:today()})};MFIELDS.forEach(([k])=>o[k]=s.querySelector("#me-"+k).value.trim());o.photo=photo;
+      if(!o.name){toast("Add their name.");s.querySelector("#me-name").focus();return}
+      for(const [k,l,t] of MFIELDS)if(t==="url"&&o[k]&&!mSafe(o[k])){toast(`Check the ${l.toLowerCase()}.`);return}
+      Store.put("missionaries",o);mPrayers(o.id).forEach(p=>{if(p.people!==o.name)Store.put("prayers",{...p,people:o.name})});toast(m?"Saved":"Missionary added");mSheet(o.id)};
+    const del=s.querySelector("#me-d");if(del)del.onclick=async()=>{const np=mPrayers(m.id).length,nr=mReports(m.id).length;
+      if(await confirmBox(`Delete ${m.name}?${np||nr?` Their ${nr} report${nr===1?"":"s"} will be deleted. Their ${np} prayer request${np===1?"":"s"} stay in your prayer list.`:""}`)){mReports(m.id).forEach(r=>{dropChunks(r.id);Store.del("mreports",r.id)});mPrayers(m.id).forEach(p=>Store.put("prayers",{...p,missionaryId:null}));Store.del("missionaries",m.id);closeSheet()}}})}
+function mSheet(id){
+  const m=Store.get("missionaries",id);if(!m)return;
+  const P=mPrayers(id),act=P.filter(p=>p.status!=="answered").sort((a,b)=>(b.createdAt||"").localeCompare(a.createdAt||"")),ans=P.filter(p=>p.status==="answered"),R=mReports(id);
+  const link=(k,label,icn)=>{const u=mSafe(m[k]);return u?`<a class="btn ${k==="give"?"gold":""}" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${icn?ic(icn):""}${label}</a>`:""};
+  const tel=m.phone?`<a class="btn" href="tel:${esc(m.phone.replace(/[^\d+]/g,""))}">Call</a>`:"";
+  const wa=m.phone&&/\d{8,}/.test(m.phone.replace(/\D/g,""))?`<a class="btn" href="https://wa.me/${esc(m.phone.replace(/\D/g,""))}" target="_blank" rel="noopener noreferrer">WhatsApp</a>`:"";
+  const btns=[link("give","Give","coin"),link("website","Website"),link("email","Email"),tel,wa,link("newsletter","Newsletter"),link("social","Social")].filter(Boolean);
+  openSheet(m.name,`<div style="display:flex;align-items:center;gap:14px;margin-bottom:12px">${mAv(m,76)}<div style="min-width:0"><div class="small muted">${esc([m.field,m.org].filter(Boolean).join(" · "))}</div>${m.church?`<div class="small muted">Sent by ${esc(m.church)}</div>`:""}${m.family?`<div class="small" style="margin-top:4px">${esc(m.family)}</div>`:""}</div></div>
+   ${btns.length?`<div class="mbtns">${btns.join("")}</div>`:""}
+   ${m.ministry?`<p style="line-height:1.55;margin:12px 0">${esc(m.ministry)}</p>`:""}
+   <div class="label" style="margin-top:16px">Prayer requests</div>
+   ${act.length?`<div class="list">${act.map(prayerRow).join("")}</div>`:`<p class="muted small">No open requests. Paste them from their latest letter.</p>`}
+   ${ans.length?`<details class="wsd"><summary>Answered · ${ans.length}</summary><div class="list" style="margin-top:8px">${ans.map(prayerRow).join("")}</div></details>`:""}
+   <button class="btn block" id="ms-pp" style="margin-top:10px">${ic("plus")}Add prayer requests</button>
+   <div class="label" style="margin-top:18px">Reports and updates</div>
+   ${R.length?`<div class="list">${R.map(r=>`<button class="row" data-mrep="${r.id}"><div class="main"><div class="ref" style="font-size:13px">${fmt(r.date)}</div><div class="t">${esc(r.title||"Update")}</div>${r.text?`<div class="s">${esc(r.text.slice(0,120))}</div>`:""}</div>${r.file?`<span class="chip gold">file</span>`:""}</button>`).join("")}</div>`:`<p class="muted small">Save their prayer letters and newsletters here. Upload a PDF or photo, or paste the text.</p>`}
+   <button class="btn block" id="ms-rep" style="margin-top:10px">${ic("plus")}Add a report</button>
+   ${m.mail||m.email||m.phone?`<div class="label" style="margin-top:18px">Contact</div><p class="small" style="line-height:1.6;white-space:pre-wrap;margin:0">${esc([m.email,m.phone,m.mail].filter(Boolean).join("\n"))}</p>`:""}
+   ${m.notes?`<div class="label" style="margin-top:16px">My notes</div><p class="small" style="white-space:pre-wrap;line-height:1.55;margin:0">${esc(m.notes)}</p>`:""}
+   <button class="btn block" id="ms-ed" style="margin-top:18px">Edit details</button>`,s=>{
+    s.querySelector("#ms-ed").onclick=()=>mEditSheet(id);
+    s.querySelector("#ms-pp").onclick=()=>mPasteSheet(id);
+    s.querySelector("#ms-rep").onclick=()=>mReportSheet(id);
+    s.querySelectorAll("[data-mrep]").forEach(b=>b.onclick=()=>mReportSheet(id,b.dataset.mrep));
+    s.querySelectorAll("[data-prayer]").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();closeSheet(true);prayerSheet(b.dataset.prayer)}))})}
+function mSplit(t){
+  const lines=String(t||"").replace(/\r/g,"").split("\n").map(x=>x.trim()).filter(Boolean);
+  const bul=/^([-*•·▪◦‣–—]|\d{1,2}[.)]|[a-z][.)])\s+/i;
+  let items=lines.filter(l=>bul.test(l)).map(l=>l.replace(bul,"").trim());
+  if(items.length<2){items=lines.length>1?lines:String(t||"").split(/(?<=[.!?])\s+(?=[A-Z])/).map(x=>x.trim())}
+  return items.map(x=>x.replace(/^(please\s+)?pray\s+(for\s+|that\s+)?/i,m=>m).replace(/\s+/g," ")).filter(x=>x.length>3&&x.length<600&&!/^(prayer requests?|praise(s)?|thank you|love,?|in christ,?)[:!.]?$/i.test(x))}
+function mPasteSheet(id,pre){
+  const m=Store.get("missionaries",id);if(!m)return;let items=[],sel=new Set();
+  openSheet("Add prayer requests",`<p class="small muted" style="margin:0 0 10px;line-height:1.5">Paste the prayer requests from ${esc(m.name)}'s letter or message. Each bullet or line becomes its own request. Untick any you don't want.</p>
+   <div class="field"><textarea id="mp-t" rows="7" placeholder="• Pray for our visas&#10;• Pray for Maria, who is asking about Jesus">${esc(pre||"")}</textarea></div>
+   <div id="mp-l"></div><button class="btn primary block" id="mp-go" disabled>Add requests</button>`,s=>{
+    const ta=s.querySelector("#mp-t"),l=s.querySelector("#mp-l"),go=s.querySelector("#mp-go");
+    const draw=()=>{items=mSplit(ta.value);sel=new Set(items.map((_,i)=>i));
+      l.innerHTML=items.length?`<p class="small muted" style="margin:0 0 8px">${items.length} request${items.length===1?"":"s"} found</p><div class="list" style="margin-bottom:12px">${items.map((x,i)=>`<button class="row pickrow" data-mi="${i}" aria-pressed="true"><span class="chk"></span><div class="main"><div class="s" style="color:var(--ink)">${esc(x)}</div></div></button>`).join("")}</div>`:"";
+      l.querySelectorAll("[data-mi]").forEach(b=>b.onclick=()=>{const i=+b.dataset.mi;sel.has(i)?sel.delete(i):sel.add(i);b.setAttribute("aria-pressed",sel.has(i));upd()});upd()};
+    const upd=()=>{go.disabled=!sel.size;go.textContent=sel.size?`Add ${sel.size} request${sel.size===1?"":"s"}`:"Add requests"};
+    let t=null;ta.addEventListener("input",()=>{clearTimeout(t);t=setTimeout(draw,300)});
+    go.onclick=()=>{const have=new Set(mPrayers(id).map(p=>(p.description||p.title).toLowerCase()));let n=0;
+      [...sel].sort((a,b)=>a-b).forEach(i=>{const x=items[i];if(have.has(x.toLowerCase()))return;const title=x.length>70?x.slice(0,67).replace(/\s+\S*$/,"")+"…":x;
+        Store.put("prayers",{id:uid(),createdAt:today(),status:"active",updates:[],title,description:x,category:"Missionaries",people:m.name,missionaryId:id,focus:null,ongoing:false,level:0});n++});
+      toast(n?`${n} request${n===1?"":"s"} added to Prayer`:"Those are already on the list");mSheet(id)};
+    if(pre)draw()})}
+function mReportSheet(mid,rid){
+  const m=Store.get("missionaries",mid),r=rid?Store.get("mreports",rid):null,d=r||{date:today()};let pending=null;
+  openSheet(r?"Report":"Add a report",`
+   <div class="two"><div class="field"><label for="mr-d">Date</label><input type="date" id="mr-d" value="${esc(d.date||today())}"></div><div class="field"><label for="mr-t">Title</label><input type="text" id="mr-t" value="${esc(d.title||"")}" placeholder="e.g. Spring newsletter"></div></div>
+   <div class="field"><label>File (PDF or photo, up to 3 MB)</label><div id="mr-f"></div></div>
+   <div class="field"><label for="mr-x">Text of the report</label><textarea id="mr-x" rows="8" class="serif" placeholder="Paste the letter here, or attach a PDF and the text fills in">${esc(d.text||"")}</textarea></div>
+   <button class="btn gold block" id="mr-pr">Pull prayer requests from this</button>
+   <button class="btn primary block" id="mr-s" style="margin-top:10px">${ic("check")}Save report</button>${r?`<button class="btn danger block" id="mr-del" style="margin-top:10px">Delete report</button>`:""}`,s=>{
+    const box=s.querySelector("#mr-f");
+    const drawF=()=>{const pick=`<div class="two"><label class="btn" for="mr-cam">Take a photo</label><label class="btn" for="mr-file">Choose a file</label></div><input type="file" id="mr-cam" class="srfile" accept="image/*" capture="environment"><input type="file" id="mr-file" class="srfile" accept="application/pdf,image/*,text/plain">`;
+      box.innerHTML=pending?`<p class="small" style="margin-bottom:8px">${esc(pending.name)} (${Math.round(pending.size/1024)} KB) will be saved.</p>${pick}`:r&&r.file?`<p class="small" style="margin-bottom:8px">${esc(r.file.name)}</p><button class="btn block" id="mr-dl" style="margin-bottom:8px">Open file</button>${pick}`:pick;
+      const dl=box.querySelector("#mr-dl");if(dl)dl.onclick=()=>downloadFile({id:r.id,file:r.file});
+      ["mr-cam","mr-file"].forEach(k=>box.querySelector("#"+k).onchange=async e=>{let f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;
+        if(/^image\//.test(f.type)&&f.type!=="image/gif"){try{const u=await mShrink(f,1800);const bl=await (await fetch(u)).blob();f=new File([bl],f.name.replace(/\.[^.]+$/,"")+".jpg",{type:"image/jpeg"})}catch(err){}}
+        if(f.size>MAXF){toast("That file is over 3 MB.");return}pending=f;drawF();
+        const x=s.querySelector("#mr-x");if(!x.value.trim()){try{if(/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name)){toast("Reading the PDF…");x.value=String(await pdfToText(f)).trim().slice(0,100000)}else if(/^text\//.test(f.type))x.value=(await f.text()).slice(0,100000)}catch(err){}}
+        const t=s.querySelector("#mr-t");if(!t.value.trim())t.value=f.name.replace(/\.[^.]+$/,"")})};
+    drawF();
+    const save=async()=>{const b=s.querySelector("#mr-s");b.disabled=true;
+      const o={...(r||{id:uid(),mid}),date:s.querySelector("#mr-d").value||today(),title:s.querySelector("#mr-t").value.trim(),text:s.querySelector("#mr-x").value.trim()};
+      if(!o.title&&!o.text&&!pending&&!(r&&r.file)){b.disabled=false;toast("Add a file or some text.");return null}
+      try{if(pending){dropChunks(o.id);const n=await saveChunks(o.id,pending);o.file={name:pending.name,type:pending.type,size:pending.size,n}}Store.put("mreports",o);return o}catch(e){b.disabled=false;toast("Couldn't save that file.");return null}};
+    s.querySelector("#mr-s").onclick=async()=>{if(await save()){toast("Report saved");mSheet(mid)}};
+    s.querySelector("#mr-pr").onclick=async()=>{const x=s.querySelector("#mr-x").value.trim();if(!x){toast("Paste the report text first.");return}if(await save())mPasteSheet(mid,x)};
+    const del=s.querySelector("#mr-del");if(del)del.onclick=async()=>{if(await confirmBox("Delete this report?")){dropChunks(r.id);Store.del("mreports",r.id);mSheet(mid)}}})}
+
 /* ---------- Sheets ---------- */
 function bookPicker(){
   const r=readerState(),grid=list=>`<div class="grid-b">${list.map(b=>{const n=Object.keys(readDoc(b).chapters).length;return `<button class="bk ${b===r.book?"cur":""} ${n===BOOK_N[b]?"read":""}" data-pickb="${esc(b)}">${esc(b)}</button>`}).join("")}</div>`;
@@ -1758,6 +1865,8 @@ document.addEventListener("click",async e=>{
   if(b=t.closest("[data-open-ref]")){openRef(b.dataset.openRef);return}
   if(b=t.closest("[data-sg]")){const vv=b.closest("[data-vs]"),rs=readerState();strongSheet(b.dataset.sg,b.textContent,vv?`${rs.book} ${rs.ch}:${vv.dataset.vs}`:null);return}
   if(b=t.closest("[data-ws]")){wsSheet(b.dataset.ws);return}
+  if(b=t.closest("[data-mopen]")){mSheet(b.dataset.mopen);return}
+  if(t.closest("[data-mnew]")){mEditSheet();return}
   if(t.closest("[data-wsnew]")){wsNewSheet();return}
   if(b=t.closest("[data-how-open]")){howSheet(+b.dataset.howOpen);return}
   if(t.closest("#hlbar"))return;
@@ -2253,7 +2362,7 @@ function viewSoon(k){const [t,i,ph,ref,txt,items]=SOON[k];
   return band(BIMG[k]||"mountains",t,"")+`<section class="panel malachite"><p class="scripture">“${esc(txt)}”</p><p class="ref" style="margin-top:8px">${ref}</p></section>
   <div class="soon"><div class="ph"><span class="ic">${pic(i)}</span><div class="grow"><h3>Coming in ${ph}</h3><div class="label">Planned, and waiting for your review of Phase 1</div></div></div><ul>${items.map(x=>`<li>${x}</li>`).join("")}</ul></div>`}
 function viewMore(){
-  const items=[["search","book","Search everything","Find anything you've written"],["walk","mtn","My Walk","Daily check-in and recovery plan"],["altars","altar","Altars","Remember His faithfulness"],["heart","heart","Hidden in My Heart","Scripture memory"],["vision","compass","The Vision","Life direction"],["archive","archive","The Archive","Study library"],["sunday","sun","Sunday Reflection","Weekly sermon notes"],["stewardship","coin","Stewardship","Tithes and offerings"],["fellowship","people","Fellowship","People and follow-ups"],["settings","gear","Settings","Your name, backup and storage"],["feedback","chat","Send feedback","Tell me what to fix or add"]];
+  const items=[["search","book","Search everything","Find anything you've written"],["walk","mtn","My Walk","Daily check-in and recovery plan"],["altars","altar","Altars","Remember His faithfulness"],["heart","heart","Hidden in My Heart","Scripture memory"],["vision","compass","The Vision","Life direction"],["archive","archive","The Archive","Study library"],["sunday","sun","Sunday Reflection","Weekly sermon notes"],["stewardship","coin","Stewardship","Tithes and offerings"],["fellowship","people","Fellowship","People and follow-ups"],["missions","compass","Missionaries","Updates, prayer and giving"],["settings","gear","Settings","Your name, backup and storage"],["feedback","chat","Send feedback","Tell me what to fix or add"]];
   return `<div class="pagehead"><h1>More</h1></div><div class="list">${items.map(([g,i,t,s])=>`<button class="row" ${g==="feedback"?'data-act="feedback"':`data-go="${g}"`}><span class="ph" style="margin:0"><span class="ic">${pic(i)}</span></span><div class="main"><div class="t">${t}</div><div class="s">${s}</div></div>${ic("chev")}</button>`).join("")}</div>`;
 }
 const REC_ALPHA="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -2895,7 +3004,7 @@ function comOpenChat(id,name,username,thumb){COM.tab="msgs";COM.chat={id,name,us
 X.comChat=b=>{const f=COM.friends.find(x=>x.user_id===b.dataset.id);if(f)comOpenChat(f.user_id,f.display_name,f.username,f.avatar_thumb)};
 X.comBack=()=>{COM.chat=null;clearInterval(COM.timer);COM.fLoaded=false;render()};
 
-const VIEWS={community:viewCommunity,home:viewHome,vision:viewVision,walk:viewWalk,sunday:viewSunday,stewardship:viewSteward,archive:viewArchive,fellowship:viewFellowship,search:viewSearch,word:viewWord,prayer:viewPrayer,more:viewMore,altars:viewAltars,heart:viewHeart,settings:viewSettings};
+const VIEWS={community:viewCommunity,home:viewHome,vision:viewVision,walk:viewWalk,sunday:viewSunday,stewardship:viewSteward,archive:viewArchive,fellowship:viewFellowship,search:viewSearch,word:viewWord,prayer:viewPrayer,more:viewMore,altars:viewAltars,heart:viewHeart,settings:viewSettings,missions:viewMissions};
 const TABS=["home","word","prayer","community","more"];
 const SUB={search:"more",altars:"more",heart:"more",vision:"more",archive:"more",sunday:"more",stewardship:"more",fellowship:"more",settings:"more",walk:"more"};
 let route="home";
