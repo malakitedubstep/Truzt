@@ -362,6 +362,8 @@ mark.note-end::after{content:"";display:inline-block;width:9px;height:9px;margin
   --cream:#efece4;--gold:#c6ac70;--gold2:#9d8750;--lime:#c6ac70;--emerald:#2f7d5b;--emerald2:#3f9b73;
   --danger:#e4897b;--r:14px;--rc:10px;
   --display:Manrope,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --sans:Manrope,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --serif:"Cormorant Garamond",Georgia,"Times New Roman",serif;
   --inbg:rgba(255,255,255,.035);--rowbg:rgba(255,255,255,.03);--sheetbg:#191c22;
   --tabbg:linear-gradient(transparent,rgba(16,18,22,.97) 40%);--tabin:#191c22;--scrimbg:rgba(6,7,9,.66);
   --shadow:0 1px 2px rgba(0,0,0,.25);
@@ -643,6 +645,12 @@ html{background:#080a0d}
 .brand{letter-spacing:.16em!important}
 .top .tl::before{display:none!important}
 .top .tl{margin-bottom:0}
+/* v5.3 typography: UI text is Manrope, Scripture is Cormorant (these variables were previously undefined, so text fell back to the browser's default serif) */
+body{font-family:var(--sans);letter-spacing:0}
+.row .t,.list .row .t{font-weight:600;font-size:16px;line-height:1.35}
+.row .s{font-size:14px;line-height:1.45}
+.btn,.seg,.chip{font-family:var(--sans)}
+.rf-classic .vs{font-size:calc(var(--fs,20px)*1.12)}
 </style>
 </head>
 <body>
@@ -906,7 +914,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v5.2.1-header",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v5.3-type",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
