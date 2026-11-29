@@ -383,7 +383,7 @@ body{background:var(--bg);background-attachment:scroll}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .app{max-width:560px}
 main{padding:0 20px}
-.top{background:linear-gradient(var(--bg) 70%,transparent);padding:8px 12px;grid-template-columns:92px 1fr 92px}
+.top{background:linear-gradient(var(--bg) 70%,transparent);padding:8px 12px;grid-template-columns:92px 1fr 100px}
 .tl{grid-column:1;grid-row:1;display:flex;gap:4px}
 #backBtn{grid-column:1;grid-row:1}
 #bellBadge,#msgBadge{position:absolute;top:2px;right:0;margin:0;min-width:18px;height:18px;font-size:11px}
@@ -636,6 +636,11 @@ html{background:#080a0d}
 .sd{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;height:46px;border-radius:12px;color:var(--ink);font:600 13px var(--display)}
 .sd svg.i{width:18px;height:18px;color:var(--goldtext)}.sd i{width:5px;height:5px;border-radius:50%;background:var(--line);margin:6px 0}
 .sd.on{background:rgba(198,172,112,.10)}.sd.today{box-shadow:inset 0 0 0 1.5px var(--gold)}.sd.fut{opacity:.4}
+.tr{grid-column:3;grid-row:1;justify-self:end;display:flex;align-items:center;gap:2px}
+.hstreak{display:inline-flex;align-items:center;gap:4px;min-height:34px;padding:0 10px;border-radius:99px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--muted);font:700 14px var(--display)}
+.hstreak svg.i{width:16px;height:16px}.hstreak b{color:var(--ink)}
+.hstreak.on{border-color:var(--line2);background:linear-gradient(180deg,rgba(198,172,112,.18),rgba(198,172,112,.05))}.hstreak.on svg.i{color:var(--goldtext)}
+.brand{letter-spacing:.16em!important}
 </style>
 </head>
 <body>
@@ -654,7 +659,7 @@ html{background:#080a0d}
     <button class="iconbtn" id="backBtn" aria-label="Back" hidden><svg class="i"><use href="#i-back"/></svg></button>
     <div class="tl"><button class="iconbtn" id="bellBtn" aria-label="Today's reminders" style="position:relative"><svg class="i"><use href="#i-bell"/></svg><span class="badge" id="bellBadge" hidden></span></button><button class="iconbtn" id="msgBtn" aria-label="Messages" style="position:relative" hidden><svg class="i"><use href="#i-chat"/></svg><span class="badge" id="msgBadge" hidden></span></button></div>
     <div class="brand" style="grid-column:2"><img src="images/logo.jpg" alt="" class="blogo">Truzt</div>
-    <button class="iconbtn" data-go="settings" aria-label="Settings" style="grid-column:3;justify-self:end"><svg class="i"><use href="#i-gear"/></svg></button>
+    <div class="tr"><button class="hstreak" id="streakBtn" data-act="streak" aria-label="Your streak in the Word"><svg class="i"><use href="#i-flame"/></svg><b id="streakN">0</b></button><button class="iconbtn" data-go="settings" aria-label="Account and settings"><svg class="i"><use href="#i-user"/></svg></button></div>
   </header>
   <main id="view" aria-live="polite"></main>
   
@@ -688,6 +693,7 @@ html{background:#080a0d}
   <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20.5 12a8 8 0 0 1-11.7 7.1L3.5 20.5l1.4-4.8A8 8 0 1 1 20.5 12z"/></symbol>
   <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></symbol>
   <symbol id="i-mark" viewBox="0 0 24 24"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.6 18.2c1.1-2.2 3.1-3.3 5.4-3.3s4.3 1.1 5.4 3.3"/></symbol>
   <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
@@ -898,7 +904,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v5.1-activity",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v5.2-header",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -925,7 +931,7 @@ function viewHome(){
   const todayRef=Store.get("reflections",today()), done=todayRef?REFLECT_Q.filter(([k])=>todayRef[k]).length:0;
   return `<div class="home">
   <section class="hero">
-    <div class="txt"><h1>${greeting()}, ${esc(s.name||"friend")}.</h1><p class="date">${new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"})}</p>${streakChip()}</div></section>
+    <div class="txt"><h1>${greeting()}, ${esc(s.name||"friend")}.</h1><p class="date">${new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"})}</p></div></section>
 
   ${nextStepCard()}
   <section class="panel verse-card" aria-labelledby="h-scr">
@@ -1185,6 +1191,7 @@ function wordDays(){const set=new Set(((Store.get("settings","wordlog")||{}).day
 function streakStats(){const set=wordDays(),t=today(),arr=[...set].sort();let cur=0,d=set.has(t)?t:addD(t,-1);while(set.has(d)){cur++;d=addD(d,-1)}
   let best=0,run=0,prev=null;arr.forEach(x=>{run=prev&&addD(prev,1)===x?run+1:1;if(run>best)best=run;prev=x});return{cur,best,total:set.size,set,today:set.has(t)}}
 let streakM=null;
+function updateStreakBtn(){const b=$("#streakBtn");if(!b)return;const c=streakStats().cur;$("#streakN").textContent=c;b.classList.toggle("on",c>0);b.setAttribute("aria-label",c?`${c} day${c===1?"":"s"} in the Word. Tap for details`:"Start your streak in the Word")}
 function streakSheet(){const st=streakStats();if(!streakM)streakM=monthKey();
   const [y,m]=streakM.split("-").map(Number),first=new Date(y,m-1,1).getDay(),dim=new Date(y,m,0).getDate(),t=today();
   const label=new Date(y,m-1,1).toLocaleDateString(undefined,{month:"long",year:"numeric"});
@@ -2557,7 +2564,7 @@ function render(){
   v.innerHTML=VIEWS[route]?VIEWS[route]():SOON[route]?viewSoon(route):viewHome();
   const tab=TABS.includes(route)?route:SUB[route]||"home";
   document.querySelectorAll(".tab").forEach(t=>t.dataset.go===tab?t.setAttribute("aria-current","page"):t.removeAttribute("aria-current"));
-  $("#backBtn").hidden=TABS.includes(route);$(".tl").hidden=!TABS.includes(route);$("#msgBtn").hidden=!cirOK();updateBell();comDot();actLoad();
+  $("#backBtn").hidden=TABS.includes(route);$(".tl").hidden=!TABS.includes(route);$("#msgBtn").hidden=!cirOK();updateBell();comDot();actLoad();updateStreakBtn();
   if(route==="settings"){
     document.querySelectorAll("button[data-theme-pick]").forEach(b=>b.onclick=()=>{Store.put("settings",{...settings(),theme:b.dataset.themePick});applySkin();render();toast({dark:"Dark theme",light:"Light theme",auto:"Matching your device"}[b.dataset.themePick])});
     if($("#st-pw"))$("#st-pw").onclick=()=>openSheet("Change password",`<div class="field"><label for="cp1">New password</label><input id="cp1" type="password" autocomplete="new-password"></div><div class="field"><label for="cp2">Confirm new password</label><input id="cp2" type="password" autocomplete="new-password"></div><p class="small" id="cp-m" style="color:#ffb3ae;min-height:18px;margin-bottom:8px"></p><button class="btn primary block" id="cp-go">Save new password</button>`,()=>{$("#cp-go").onclick=async()=>{const a=$("#cp1").value;if(a.length<6){$("#cp-m").textContent="At least 6 characters.";return}if(a!==$("#cp2").value){$("#cp-m").textContent="The two passwords don't match.";return}try{await Store.account.changePassword(a);closeSheet();toast("Password changed")}catch(e){$("#cp-m").textContent=String(e.message||e)}}});
@@ -2611,7 +2618,7 @@ document.addEventListener("click",e=>{
 /* ===== Welcome tour ===== */
 const TOUR=[
  {i:"book",t:"Welcome to Truzt",d:"A quiet place to remember what God is doing, grow in His Word, and keep walking. This quick tour takes about a minute."},
- {i:"sun",t:"Start each day in the Word",d:"Home shows Scripture for today in the King James Version. Tap “Hide in my heart” to memorize it, or save it, reflect, and write a study note. The Word tab holds the whole Bible: pick a text style with Aa, and mark chapters read to build your streak, shown under the date on Home."},
+ {i:"sun",t:"Start each day in the Word",d:"Home shows Scripture for today in the King James Version. Tap “Hide in my heart” to memorize it, or save it, reflect, and write a study note. The Word tab holds the whole Bible: pick a text style with Aa, and mark chapters read to build your streak, shown in the flame at the top right. The person icon next to it opens Settings."},
  {i:"flame",t:"Bring it all to God",d:"Add prayer requests and mark them answered. Start a small prayer circle with friends. Raise altars: moments you never want to forget about God's faithfulness."},
  {i:"archive",t:"Keep what you learn",d:"After Sunday or Wednesday service, tap Save Sermon on Home. The Archive keeps sermons, notes and files, and you can take a photo of paperwork with your camera."},
  {i:"people",t:"Pray with others",d:"In Community, share a prayer request (or post it anonymously), tap Lift up to pray, and tap Encourage to leave a kind word. Add friends and send messages. The bell tells you when someone lifts up or encourages your request."},
