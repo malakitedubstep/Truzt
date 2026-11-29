@@ -953,7 +953,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v5.6-recovery",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v5.7-wsfix",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -1099,7 +1099,7 @@ function prayerSheet(id,prefill){
     wireLvl(s);
     if($("#p-pr"))$("#p-pr").onclick=()=>{const o=collect();o.prayed=[...(o.prayed||[]),today()];Store.put("prayers",o);toast("Prayed");prayerSheet(o.id)};
     if($("#p-undo"))$("#p-undo").onclick=()=>{const o=collect();const a=(o.prayed||[]).slice();const i=a.lastIndexOf(today());if(i>=0)a.splice(i,1);o.prayed=a;Store.put("prayers",o);prayerSheet(o.id)};
-    const collect=()=>({...(p||{id:uid(),createdAt:today(),status:"active",updates:[],source:(prefill&&prefill.source)||null,personId:(prefill&&prefill.personId)||null}),title:$("#p-t").value.trim(),category:$("#p-c").value,people:$("#p-w").value.trim(),description:$("#p-d").value.trim(),notes:$("#p-n").value.trim(),ongoing:$("#p-on").classList.contains("on"),focus:$("#p-td").classList.contains("on")?today():(p&&p.focus!==today()?p.focus:null),
+    const collect=()=>({...(p||{id:uid(),createdAt:today(),status:"active",updates:[],source:(prefill&&prefill.source)||null,personId:(prefill&&prefill.personId)||null,...(prefill&&prefill.scriptures?{scriptures:prefill.scriptures}:{})}),title:$("#p-t").value.trim(),category:$("#p-c").value,people:$("#p-w").value.trim(),description:$("#p-d").value.trim(),notes:$("#p-n").value.trim(),ongoing:$("#p-on").classList.contains("on"),focus:$("#p-td").classList.contains("on")?today():(p&&p.focus!==today()?p.focus:null),
       level:+(s.querySelector("[data-lv].on")||{dataset:{lv:0}}).dataset.lv||0,
       reminder:$("#p-rf").value?{freq:$("#p-rf").value,time:$("#p-rt").value||"",day:+$("#p-rd").value,date:$("#p-ro").value||today()}:null});
     $("#p-save").onclick=()=>{const o=collect();if(!o.title){$("#p-t").focus();toast("Give the request a title.");return}Store.put("prayers",o);toast(isNew?"Prayer request added":"Saved");closeSheet()};
@@ -1489,14 +1489,18 @@ async function wsSheet(id){
       ${st.verses.length?`<div class="list">${st.verses.map((v,i)=>`<div class="row wsr"><button class="main" data-open-ref="${esc(v.ref)}" style="text-align:left;background:none;border:0;color:inherit;padding:0"><div class="ref">${esc(v.ref)}</div><div class="s">${esc(wsText(v.ref))}</div></button><button class="iconbtn" data-wsx="${i}" aria-label="Remove ${esc(v.ref)}">${ic("x")}</button></div>`).join("")}</div>`:`<p class="muted small">Add the verses that matter most. Search the Bible, or pick from the places this word appears.</p>`}
       <button class="btn block" id="ws-add" style="margin-top:10px">${ic("plus")}Add verses</button>
       <div class="label" style="margin-top:22px">Dig deeper</div>
-      ${Object.entries(grp).map(([g,qs])=>`<h3 class="serif" style="font-size:1.1rem;margin:14px 0 4px">${g}</h3>${qs.map(([,qid,q,hint])=>`<div class="field"><label for="wq-${qid}" style="font-weight:600">${esc(q)}</label><p class="small muted" style="margin:0 0 6px">${esc(hint)}</p><textarea id="wq-${qid}" data-wq="${qid}" rows="3" class="serif">${esc((st.ans||{})[qid]||"")}</textarea></div>`).join("")}`).join("")}
-      <button class="btn gold block" id="ws-copy" style="margin-top:6px">Copy a prompt for Claude</button>
-      <p class="small muted" style="margin:6px 0 14px">Paste it into Claude to work through the questions together, then bring the answers back into the boxes above.</p>
+      ${Object.entries(grp).map(([g,qs])=>`<h3 class="serif" style="font-size:1.1rem;margin:14px 0 4px">${g}</h3>${qs.map(([,qid,q,hint])=>`<div class="field"><label for="wq-${qid}" style="font-weight:600">${esc(q)}</label><p class="small muted" style="margin:0 0 6px">${esc(hint)}</p><textarea id="wq-${qid}" data-wq="${qid}" rows="3" class="serif">${esc((st.ans||{})[qid]||"")}</textarea>${qid==="pray"?`<button class="btn gold block" data-wsto="pray" style="margin-top:8px">${ic("flame")}Add to my prayer list</button>`:qid==="apply"?`<button class="btn gold block" data-wsto="apply" style="margin-top:8px">${ic("pen")}Add to today's reflection</button>`:""}</div>`).join("")}`).join("")}
+      <div style="height:8px"></div>
       <button class="btn danger block" id="ws-del">Delete this study</button>`;
       body.querySelectorAll("[data-wq],#ws-title").forEach(x=>x.addEventListener("input",later));
       body.querySelectorAll("[data-wsx]").forEach(x=>x.onclick=()=>{flush();st.verses.splice(+x.dataset.wsx,1);Store.put("wstudies",st);draw()});
       body.querySelector("#ws-add").onclick=()=>{flush();wsAddSheet(id)};
-      body.querySelector("#ws-copy").onclick=async()=>{flush();try{await navigator.clipboard.writeText(wsPrompt(st,S));toast("Copied. Paste it into Claude.")}catch(e){toast("Copying isn't allowed here")}};
+      body.querySelectorAll("[data-wsto]").forEach(x=>x.onclick=()=>{flush();const k=x.dataset.wsto,t=((st.ans||{})[k]||"").trim();
+        if(!t){toast(k==="pray"?"Write your prayer first.":"Write what you'll apply first.");s.querySelector("#wq-"+k).focus();return}
+        if(k==="pray"){closeSheet(true);prayerSheet(null,{title:`${st.title} (word study)`,category:"Personal",description:t,scriptures:st.verses.map(v=>v.ref)});return}
+        const id=today(),cur=Store.get("reflections",id)||{id,createdAt:new Date().toISOString()};
+        if((cur.apply||"").includes(t)){toast("Already in today's reflection");return}
+        Store.put("reflections",{...cur,apply:[cur.apply,`${st.title}: ${t}`].filter(Boolean).join("\n\n")});toast("Added to today's reflection")});
       body.querySelector("#ws-del").onclick=async()=>{if(await confirmBox(`Delete the study “${st.title}”?`)){Store.del("wstudies",id);closeSheet()}};
     }
     if(need){wsLoadAll(n=>{const p=s.querySelector("#ws-prog");if(p)p.textContent=`Counting every verse in the Bible… ${n}/66`}).then(()=>{if(sheetEl===s){loadKJV().then(()=>{if(sheetEl===s)draw()})}})}
