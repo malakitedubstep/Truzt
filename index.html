@@ -609,6 +609,8 @@ html{background:#080a0d}
 .btn.addlist:active{transform:translateY(1px)}
 .srfile{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0,0,0,0)}
 .photolbl{cursor:pointer;display:inline-block;padding:8px 4px}
+.chcard{padding:12px 14px;border:1px solid var(--line);border-radius:var(--rc);background:var(--inbg)}
+.chfind input{width:100%}
 </style>
 </head>
 <body>
@@ -871,7 +873,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v4.3-camera",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v4.4-churches",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -2303,12 +2305,14 @@ function viewCommunity(){
     <p class="small muted" style="text-align:center;margin:18px 0 0">In an emergency call 911. For emotional crisis in the US, call or text 988.</p>`;
   else{if(!COM.fLoaded)comFriends().then(comRe);body=COM.tab==="friends"?comFriendsView():comMsgsView()}
   return hd+segs+body}
-function personRow(p,right){return `<div class="row prow">${avh(p.display_name,p.avatar_thumb)}<div class="main"><button class="pname linkish" data-x="comPerson" data-id="${esc(p.user_id)}">${esc(p.display_name)}</button><div class="small muted">@${esc(p.username)}</div></div>${right||""}</div>`}
+function personRow(p,right){return `<div class="row prow">${avh(p.display_name,p.avatar_thumb)}<div class="main"><button class="pname linkish" data-x="comPerson" data-id="${esc(p.user_id)}">${esc(p.display_name)}</button><div class="small muted">@${esc(p.username)}${p.church?` · ${esc(p.church)}`:""}</div></div>${right||""}</div>`}
 function comFriendsView(){
   const inc=COM.friends.filter(f=>f.status==="incoming"),fr=COM.friends.filter(f=>f.status==="friend"),out=COM.friends.filter(f=>f.status==="outgoing");
   const me=COM.me;return `<button class="panel myprof" data-x="comProfile">${avh(me.display_name,me.avatar_thumb)}<div class="grow"><b>${esc(me.display_name)}</b><div class="small muted">${me.is_public?"Public profile":"Private profile"} · Edit</div></div>${ic("chev")}</button>
-  <div class="field"><label for="cq">Find people</label><input type="text" id="cq" placeholder="Search by name or username" value="${esc(COM.q)}" autocomplete="off" autocapitalize="none"></div>
+  <div class="field"><label for="cq">Find people</label><input type="text" id="cq" placeholder="Name, username or church" value="${esc(COM.q)}" autocomplete="off" autocapitalize="none"></div>
   <div id="cres">${COM.q.trim().length>=2?comResults():""}</div>
+  <div class="field"><label for="cqc">Find a church</label><input type="text" id="cqc" placeholder="Church name, city or ZIP" value="${esc(COM.cq||"")}" autocomplete="off"></div>
+  <div id="cchres">${(COM.cq||"").trim().length>=2?churchResults():""}</div>
   ${inc.length?`<div class="label" style="margin:16px 0 8px">Friend requests</div>${inc.map(f=>personRow(f,`<div class="rbtns"><button class="btn primary" data-x="comAcc" data-id="${esc(f.user_id)}">Accept</button><button class="btn" data-x="comDec" data-id="${esc(f.user_id)}">Decline</button></div>`)).join("")}`:""}
   <div class="label" style="margin:16px 0 8px">Your friends</div>
   ${fr.length?fr.map(f=>personRow(f,`<button class="btn" data-x="comChat" data-id="${esc(f.user_id)}">Message</button>`)).join(""):`<div class="empty">No friends yet. Search for someone above, or tap a name in the prayer feed.</div>`}
@@ -2331,12 +2335,14 @@ async function comLoadChat(){const o=COM.chat.id,me=COM.uid;
 AFTER.push(()=>{if(route!=="community")return;
   const q=$("#cq");if(q){let t;q.oninput=()=>{COM.q=q.value;clearTimeout(t);if(COM.q.trim().length<2){COM.people=[];$("#cres").innerHTML="";return}COM.people=null;$("#cres").innerHTML=comResults();
     t=setTimeout(async()=>{const {data}=await Store.sb.rpc("search_people",{p_q:COM.q});COM.people=data||[];const r=$("#cres");if(r&&$("#cq")&&$("#cq").value===COM.q)r.innerHTML=comResults()},350)}}
+  const qc=$("#cqc");if(qc){let t2;qc.oninput=()=>{COM.cq=qc.value;clearTimeout(t2);if(COM.cq.trim().length<2){COM.chs=[];$("#cchres").innerHTML="";return}COM.chs=null;$("#cchres").innerHTML=churchResults();
+    t2=setTimeout(async()=>{const {data}=await Store.sb.rpc("search_churches",{p_q:COM.cq});COM.chs=data||[];const r=$("#cchres");if(r&&$("#cqc")&&$("#cqc").value===COM.cq)r.innerHTML=churchResults()},350)}}
   const f=$("#chatform");if(f){f.onsubmit=async e=>{e.preventDefault();const i=$("#chatin"),t=i.value.trim();if(!t)return;i.disabled=true;
     const {error}=await Store.sb.from("messages").insert({recipient:COM.chat.id,body:t});i.disabled=false;if(error){toast(/limit/i.test(error.message)?"Daily message limit reached":"Couldn't send. Try again.");return}i.value="";await comLoadChat();const j=$("#chatin");j&&j.focus()};
     const ch=$("#chat");ch&&ch.lastElementChild&&ch.lastElementChild.scrollIntoView({block:"end"})}});
 /* actions */
 X.comReload=()=>{COM.err="";COM.checked=false;render()};
-X.comTab=b=>{COM.tab=b.dataset.t;COM.chat=null;COM.q="";COM.people=[];if(COM.tab!=="feed")COM.fLoaded=false;render()};
+X.comTab=b=>{COM.tab=b.dataset.t;COM.chat=null;COM.q="";COM.cq="";COM.chs=[];COM.people=[];if(COM.tab!=="feed")COM.fLoaded=false;render()};
 X.comMore=async b=>{b.disabled=true;try{await comFeed(false)}catch(e){toast("Couldn't load more")}render()};
 X.comJoin=()=>openSheet("Join Community",`<div class="field"><label for="cj-n">Display name</label><input type="text" id="cj-n" maxlength="40" value="${esc(meName())}"></div>
   <div class="field"><label for="cj-b">About you (optional)</label><textarea id="cj-b" maxlength="200" placeholder="A line about your walk with God"></textarea></div>
@@ -2371,7 +2377,7 @@ X.comPerson=async b=>{const id=b.dataset.id;const {data}=await Store.sb.rpc("per
   const mins=(p.ministries||"").split(",").map(x=>x.trim()).filter(Boolean);
   const pubd=p.is_public||p.relation==="self";
   openSheet(p.relation==="self"?"My profile":p.display_name,`<div class="profhead">${p.avatar?`<img class="avbig" src="${esc(p.avatar)}" alt="">`:avh(p.display_name,null,"big")}<h2 style="margin:10px 0 2px">${esc(p.display_name)}</h2><div class="small muted">@${esc(p.username)}${p.relation==="self"?` · ${p.is_public?"Public":"Private"}`:""}</div></div>
-    ${p.church?`<div class="pfield"><div class="label">Church</div><div>${esc(p.church)}</div></div>`:""}
+    ${p.church?`<div class="pfield"><div class="label">Church</div>${p.church_id?`<button class="pname linkish" data-m="church" style="text-align:left">${esc(p.church)}</button>`:`<div>${esc(p.church)}</div>`}${p.church_addr?`<div class="small muted">${esc(p.church_addr)}</div>`:""}</div>`:""}
     ${mins.length?`<div class="pfield"><div class="label">Ministries</div><div class="chips">${mins.map(m=>`<span class="chip">${esc(m)}</span>`).join("")}</div></div>`:""}
     ${p.bio?`<div class="pfield"><div class="label">About</div><p style="margin:0;white-space:pre-wrap;overflow-wrap:anywhere">${esc(p.bio)}</p></div>`:""}
     ${!pubd?`<p class="small muted" style="text-align:center;margin:12px 0">This profile is private.</p>`:""}
@@ -2379,6 +2385,7 @@ X.comPerson=async b=>{const id=b.dataset.id;const {data}=await Store.sb.rpc("per
     ${p.relation==="self"?"":`<div style="display:flex;justify-content:center;gap:22px;margin-top:10px">${p.relation==="friend"?`<button class="linkbtn" data-m="rm">Remove friend</button>`:""}<button class="linkbtn" data-m="blk">Block</button></div>`}`,s=>{
     s.querySelectorAll("[data-m]").forEach(r=>r.onclick=async()=>{const m=r.dataset.m;
       if(m==="edit"){closeSheet();setTimeout(X.comProfile,50)}
+      else if(m==="church"){closeSheet();setTimeout(()=>churchSheet(p.church_id,p.church,p.church_addr),50)}
       else if(m==="add"){const {error}=await Store.sb.rpc("friend_request",{p_user:id});closeSheet();COM.fLoaded=false;toast(error?"Couldn't send. Try again.":"Friend request sent");render()}
       else if(m==="acc"){await Store.sb.rpc("respond_friend",{p_user:id,p_accept:true});closeSheet();COM.fLoaded=false;toast("You're now friends");render()}
       else if(m==="dec"){await Store.sb.rpc("respond_friend",{p_user:id,p_accept:false});closeSheet();COM.fLoaded=false;render()}
@@ -2386,19 +2393,59 @@ X.comPerson=async b=>{const id=b.dataset.id;const {data}=await Store.sb.rpc("per
       else if(m==="rm"){closeSheet();if(await confirmBox(`Remove ${p.display_name} from your friends?`,"Remove")){await Store.sb.rpc("remove_friend",{p_user:id});COM.fLoaded=false;render()}}
       else if(m==="blk"){closeSheet();comBlock(id,p.display_name)}})})};
 function squareJpeg(src,size,q){return new Promise(res=>{const im=new Image();im.onload=()=>{const m=Math.min(im.width,im.height),c=document.createElement("canvas");c.width=c.height=size;c.getContext("2d").drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,size,size);res(c.toDataURL("image/jpeg",q))};im.src=src})}
-X.comProfile=()=>{const me=COM.me;let av=me.avatar||null,th=me.avatar_thumb||null;
+
+/* ---- Real churches: search the free OpenStreetMap map data, store only real, addressed churches ---- */
+const churchAddr=c=>[c.street,c.city,[c.state,c.zip||c.postcode].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+function osmToChurch(r){const a=r.address||{};const city=a.city||a.town||a.village||a.hamlet||a.municipality||a.suburb||"";const street=[a.house_number,a.road].filter(Boolean).join(" ");
+  const name=(r.name||(r.namedetails&&r.namedetails.name)||"").trim();if(!name||!a.road||!city)return null;
+  const isChurch=(r.category==="amenity"&&r.type==="place_of_worship")||(r.category==="building"&&["church","cathedral","chapel"].includes(r.type));if(!isChurch)return null;
+  const rel=r.extratags&&r.extratags.religion;if(rel&&rel!=="christian")return null;
+  return{osm:(r.osm_type||"node")[0]+r.osm_id,name,street,city,state:a.state||"",zip:a.postcode||"",country:a.country||"",lat:+r.lat||null,lon:+r.lon||null}}
+async function findChurches(name,place){const go=async q=>{const u="https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&extratags=1&namedetails=1&limit=25&dedupe=1&q="+encodeURIComponent(q);const r=await fetch(u,{headers:{"Accept":"application/json"}});if(!r.ok)throw new Error("search "+r.status);return r.json()};
+  let list=(await go(`${name}, ${place}`)).map(osmToChurch).filter(Boolean);
+  if(!list.length&&!/church|chapel|cathedral/i.test(name))list=(await go(`${name} church, ${place}`)).map(osmToChurch).filter(Boolean);
+  const seen={};return list.filter(c=>seen[c.osm]?false:(seen[c.osm]=1)).slice(0,10)}
+async function saveChurchRow(c,verified){const {data,error}=await Store.sb.rpc("save_church",{p_osm:c.osm||null,p_name:c.name,p_street:c.street,p_city:c.city,p_state:c.state||"",p_zip:c.zip||"",p_country:c.country||"",p_lat:c.lat||null,p_lon:c.lon||null,p_verified:!!verified});
+  if(error)throw error;return{id:data,name:c.name,addr:churchAddr(c),verified:!!verified}}
+function churchFinder(box,onPick,onCancel){
+  box.innerHTML=`<div class="chfind"><input type="text" id="chn" maxlength="80" placeholder="Church name" autocomplete="off"><input type="text" id="chc" maxlength="60" placeholder="City or ZIP code" autocomplete="off" style="margin-top:8px"><div style="display:flex;gap:10px;margin-top:8px"><button type="button" class="btn primary" id="ch-go">Search</button><button type="button" class="btn" id="ch-x">Cancel</button></div><div id="chr" style="margin-top:10px"></div><button type="button" class="linkbtn" id="ch-man" style="margin-top:6px">My church isn’t listed</button></div>`;
+  const res=$("#chr");const pick=async(c,v)=>{res.innerHTML=`<div class="small muted">Saving…</div>`;try{onPick(await saveChurchRow(c,v))}catch(e){res.innerHTML=`<div class="small" style="color:var(--danger)">${/limit/i.test(e.message||"")?"Too many churches added today.":"Couldn't save that church. Try again."}</div>`}};
+  const run=async()=>{const n=$("#chn").value.trim(),p=$("#chc").value.trim();if(n.length<3||p.length<2){res.innerHTML=`<div class="small muted">Enter the church name and a city or ZIP code.</div>`;return}
+    res.innerHTML=`<div class="small muted">Searching…</div>`;
+    try{const list=await findChurches(n,p);window.__chl=list;
+      res.innerHTML=list.length?list.map((c,i)=>`<button type="button" class="row" data-ci="${i}"><div class="main"><div class="t">${esc(c.name)}</div><div class="s">${esc(churchAddr(c))}</div></div></button>`).join(""):`<div class="small muted">No church found. Check the spelling, try the city name, or add it by hand below.</div>`;
+      res.querySelectorAll("[data-ci]").forEach(b=>b.onclick=()=>pick(window.__chl[+b.dataset.ci],true))}
+    catch(e){res.innerHTML=`<div class="small muted">Couldn't search right now. Try again in a moment, or add it by hand below.</div>`}};
+  $("#ch-go").onclick=run;[$("#chn"),$("#chc")].forEach(i=>i.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();run()}});$("#ch-x").onclick=onCancel;
+  $("#ch-man").onclick=()=>{res.innerHTML=`<div class="small muted" style="margin-bottom:8px">Enter the church's full street address. It will show as “Added by hand”.</div>
+    <input type="text" id="mn" maxlength="120" placeholder="Church name"><input type="text" id="ms" maxlength="120" placeholder="Street address" style="margin-top:8px"><input type="text" id="mc" maxlength="80" placeholder="City" style="margin-top:8px"><div class="two" style="margin-top:8px"><input type="text" id="mt" maxlength="40" placeholder="State"><input type="text" id="mz" maxlength="12" placeholder="ZIP code"></div><button type="button" class="btn primary block" id="mgo" style="margin-top:10px">Use this church</button>`;
+    $("#ch-man").hidden=true;
+    $("#mgo").onclick=()=>{const c={name:$("#mn").value.trim(),street:$("#ms").value.trim(),city:$("#mc").value.trim(),state:$("#mt").value.trim(),zip:$("#mz").value.trim()};
+      if(c.name.length<3||!/\d/.test(c.street)||c.street.length<6||c.city.length<2||!c.state||c.zip.length<5){toast("Add the church name and full address, including street number, city, state and ZIP.");return}pick(c,false)}};
+  $("#chn").focus()}
+async function churchSheet(id,name,addr){const {data,error}=await Store.sb.rpc("church_members",{p_church:id});const list=data||[];
+  openSheet(name,`<p class="small muted" style="margin:0 0 12px">${esc(addr||"")}</p>${error?`<div class="empty">Couldn't load. Try again.</div>`:list.length?`<div class="label" style="margin-bottom:8px">${list.length} ${list.length===1?"person":"people"} with a public profile</div>`+list.map(p=>personRow(p,p.relation==="self"?`<span class="small muted">You</span>`:p.relation==="friend"?`<span class="small muted">Friends</span>`:p.relation==="sent"?`<span class="small muted">Sent</span>`:p.relation==="received"?`<button class="btn primary" data-x="comAcc" data-id="${esc(p.user_id)}">Accept</button>`:`<button class="btn" data-x="comAdd2" data-id="${esc(p.user_id)}">${ic("plus")}Add</button>`)).join(""):`<div class="empty">No one here yet.</div>`}`)}
+X.comChurch=b=>churchSheet(b.dataset.id,b.dataset.name,b.dataset.addr);
+function churchResults(){if(COM.chs===null)return `<div class="small muted">Searching…</div>`;if(!COM.chs.length)return `<div class="small muted">No churches found with public members yet.</div>`;
+  return COM.chs.map(c=>`<button class="row" data-x="comChurch" data-id="${esc(c.id)}" data-name="${esc(c.name)}" data-addr="${esc(c.address)}"><div class="main"><div class="t">${esc(c.name)}</div><div class="s">${esc(c.address)}</div></div><span class="chip gold">${c.members}</span></button>`).join("")}
+X.comProfile=()=>{const me=COM.me;let av=me.avatar||null,th=me.avatar_thumb||null,ch=me.church_id?{id:me.church_id,name:me.church,addr:"",verified:true}:null;
   openSheet("My profile",`<div class="profhead"><div id="pf-av">${av?`<img class="avbig" src="${esc(av)}" alt="">`:avh(me.display_name,null,"big")}</div>
     <div style="display:flex;gap:16px;justify-content:center;margin-top:8px"><label class="linkbtn photolbl" for="pf-file">Change photo</label><input type="file" id="pf-file" class="srfile" accept="image/*"><button class="linkbtn" id="pf-rm" ${av?"":"hidden"}>Remove</button></div></div>
     <div class="field"><label for="pf-n">Display name</label><input type="text" id="pf-n" maxlength="40" value="${esc(me.display_name)}"></div>
-    <div class="field"><label for="pf-c">Church I attend</label><input type="text" id="pf-c" maxlength="80" value="${esc(me.church||"")}" placeholder="Name of your church"></div>
+    <div class="field"><label>Church I attend</label><div id="pf-ch"></div></div>
     <div class="field"><label for="pf-m">Ministries I'm involved in</label><input type="text" id="pf-m" maxlength="200" value="${esc(me.ministries||"")}" placeholder="Separate with commas, e.g. Worship team, Youth"></div>
     <div class="field"><label for="pf-b">About me</label><textarea id="pf-b" maxlength="300" rows="4" placeholder="A little about your walk with God">${esc(me.bio||"")}</textarea></div>
     <label class="chk"><input type="checkbox" id="pf-p" ${me.is_public?"checked":""}><span><b>Make my profile public.</b> Everyone in Truzt can see my photo, church, ministries and about. When off, others see only my name and username.</span></label>
     <button class="btn primary block" id="pf-go" style="margin-top:14px">Save profile</button>`,()=>{
+    const drawCh=()=>{const box=$("#pf-ch");if(!box)return;
+      box.innerHTML=ch?`<div class="chcard"><b>${esc(ch.name)}</b>${ch.addr?`<div class="small muted">${esc(ch.addr)}</div>`:""}<div class="small" style="margin-top:6px"><span class="chip ${ch.verified?"gold":""}">${ch.verified?"Found on the map":"Added by hand"}</span></div><div style="display:flex;gap:16px;margin-top:6px"><button type="button" class="linkbtn" id="ch-chg">Change</button><button type="button" class="linkbtn" id="ch-rm">Remove</button></div></div>`:`<button type="button" class="btn block" id="ch-find">${ic("altar")}Find my church</button><p class="small muted" style="margin-top:6px">Choose a real church with a street address so people can find others from their church.</p>`;
+      const open=()=>churchFinder(box,c=>{ch=c;drawCh()},()=>drawCh());
+      if($("#ch-find"))$("#ch-find").onclick=open;if($("#ch-chg"))$("#ch-chg").onclick=open;if($("#ch-rm"))$("#ch-rm").onclick=()=>{ch=null;drawCh()}};drawCh();
+    if(ch&&Store.sb)Store.sb.rpc("person_info",{p_user:COM.uid}).then(({data})=>{const p=Array.isArray(data)?data[0]:data;if(p&&ch&&p.church_id===ch.id){ch.addr=p.church_addr||"";ch.verified=p.church_verified!==false;drawCh()}});
     $("#pf-file").onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.value="";readPhoto(f,async data=>{av=await squareJpeg(data,256,.8);th=await squareJpeg(data,64,.7);$("#pf-av").innerHTML=`<img class="avbig" src="${av}" alt="">`;$("#pf-rm").hidden=false})};
     $("#pf-rm").onclick=()=>{av=null;th=null;$("#pf-av").innerHTML=avh($("#pf-n").value||me.display_name,null,"big");$("#pf-rm").hidden=true};
     $("#pf-go").onclick=async()=>{const n=$("#pf-n").value.trim();if(!n){toast("Add a display name");return}$("#pf-go").disabled=true;
-      const row={display_name:n,church:$("#pf-c").value.trim()||null,ministries:$("#pf-m").value.trim()||null,bio:$("#pf-b").value.trim()||null,is_public:$("#pf-p").checked,avatar:av,avatar_thumb:th};
+      const row={display_name:n,church_id:ch?ch.id:null,ministries:$("#pf-m").value.trim()||null,bio:$("#pf-b").value.trim()||null,is_public:$("#pf-p").checked,avatar:av,avatar_thumb:th};
       const {data,error}=await Store.sb.from("profiles").update(row).eq("user_id",COM.uid).select().single();
       if(error){toast("Couldn't save. Try again.");$("#pf-go").disabled=false;return}COM.me=data;try{await comFeed(true)}catch(e){}closeSheet();render();toast("Profile saved")}})};
 X.comAdd2=async b=>{const {error}=await Store.sb.rpc("friend_request",{p_user:b.dataset.id});toast(error?"Couldn't send. Try again.":"Friend request sent");COM.fLoaded=false;COM.people=null;if(COM.q)Store.sb.rpc("search_people",{p_q:COM.q}).then(({data})=>{COM.people=data||[];comRe()});render()};
