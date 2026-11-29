@@ -705,6 +705,8 @@ body{font-family:var(--sans);letter-spacing:0}
 
 .rvv{display:flex;gap:6px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:10px 8px 10px 14px;margin-bottom:8px;background:rgba(198,172,112,.06)}
 .rvt{flex:1;text-align:left;background:none;border:0;color:var(--ink);padding:0;cursor:pointer}.rvt b{display:block;color:var(--gold);font:600 13px var(--sans);margin-bottom:3px}.rvt .serif{font-size:16px;line-height:1.5}
+
+.vrng{display:flex;align-items:center;gap:10px;margin:-4px 0 12px}.vrng select{width:auto;padding:8px 12px;font-size:15px}
 </style>
 </head>
 <body>
@@ -1008,7 +1010,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v6.5-reflverse",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v6.6-range",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -1265,7 +1267,7 @@ const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,"");
 const ALIAS={psalm:"Psalms",songofsongs:"Song of Solomon",song:"Song of Solomon",canticles:"Song of Solomon",revelations:"Revelation",revelationofjohn:"Revelation"};
 const BKN=Object.fromEntries(BOOKS.map(([b])=>[norm(b),b]));
 function findBook(q){const n=norm(q);if(!n)return null;return BKN[n]||ALIAS[n]||(n.length>=2&&(BOOKS.find(([b])=>norm(b).startsWith(n))||[])[0])||null}
-function parseRef(str){const m=/^\s*((?:[1-3]\s*)?[A-Za-z][A-Za-z .]*?)\s*(\d+)?(?:\s*:\s*(\d+)(?:\s*[-–]\s*(\d+))?)?\s*$/.exec(str||"");if(!m)return null;const book=findBook(m[1]);if(!book)return null;
+function parseRef(str){const m=/^\s*((?:[1-3]\s*)?[A-Za-z][A-Za-z .]*?)\s*(\d+)?(?:\s*:\s*(\d+)(?:\s*[-–—]\s*(\d+))?)?\s*$/.exec(str||"");if(!m)return null;const book=findBook(m[1]);if(!book)return null;
   const ch=Math.min(Math.max(+m[2]||1,1),BOOK_N[book]);return{book,ch,v:m[3]?+m[3]:null,v2:m[4]?+m[4]:null,hasCh:!!m[2]}}
 const plainV=t=>String(t).replace(/^#\s*/,"").replace(/[\[\]]/g,"");
 const richV=t=>esc(String(t).replace(/^#\s*/,"")).replace(/\[(.*?)\]/g,"<i>$1</i>");
@@ -1925,11 +1927,12 @@ function searchSheet(){
     inp.addEventListener("input",()=>{clearTimeout(t);t=setTimeout(run,250)});inp.focus();
   });
 }
-function verseActions(book,ch,v){
-  const ref=`${book} ${ch}:${v}`,txt=kjvRef(ref)||"",h=Store.get("highlights",ref),sv=Store.get("saved",ref),inHeart=Store.all("verses").find(x=>x.ref===ref);
+function verseActions(book,ch,v,v2){
+  const one=`${book} ${ch}:${v}`,last=((KJV.ch[book]||{})[ch]||[]).length||v;v2=v2&&v2>v?Math.min(v2,last):null;
+  const ref=v2?`${one}-${v2}`:one,txt=kjvRef(ref)||"",h=Store.get("highlights",one),sv=Store.get("saved",ref),inHeart=Store.all("verses").find(x=>x.ref===ref);
   const prayers=activePrayers();
-  openSheet(ref,`<p class="scripture" style="font-size:20px;margin-bottom:16px">“${esc(txt)}”</p>
-   <div class="label" style="margin-bottom:8px">Highlight</div>
+  openSheet(ref,`${last>v?`<div class="vrng"><span class="small muted">Verses ${v} to</span><select id="va-to" aria-label="Through verse">${Array.from({length:Math.min(last,v+30)-v+1},(_,i)=>v+i).map(n=>`<option value="${n}" ${n===(v2||v)?"selected":""}>${n===v?`${n} (just this one)`:n}</option>`).join("")}</select></div>`:""}<p class="scripture" style="font-size:20px;margin-bottom:16px">“${esc(txt)}”</p>
+   <div class="label" style="margin-bottom:8px">Highlight${v2?` verse ${v}`:""}</div>
    <div style="display:flex;gap:10px;margin-bottom:16px">${HL_COLORS.map(([k,c])=>`<button class="swatch ${h&&h.color===k?"on":""}" data-hl="${k}" style="background:${c}" aria-label="${k} highlight" aria-pressed="${!!(h&&h.color===k)}"></button>`).join("")}${h?`<button class="btn ghost" data-hl="">Clear</button>`:""}</div>
    <div class="list">
     <button class="row" data-va="save">${ic("mark")}<div class="main"><div class="t">${sv?"Saved — tap to remove":"Save verse"}</div></div></button>
@@ -1941,7 +1944,8 @@ function verseActions(book,ch,v){
    </div>
    <div class="label" style="margin:16px 0 8px">Link to a prayer request</div>
    ${prayers.length?`<div class="list">${prayers.map(p=>{const on=(p.scriptures||[]).includes(ref);return `<button class="row" data-linkp="${esc(p.id)}" aria-pressed="${on}"><div class="main"><div class="t">${esc(p.title)}</div></div><span class="chip ${on?"lime":""}">${on?"Linked":"Link"}</span></button>`}).join("")}</div>`:`<p class="small muted">No active prayer requests yet.</p>`}`,s=>{
-    s.querySelectorAll("[data-hl]").forEach(b=>b.onclick=()=>{const c=b.dataset.hl;if(!c)Store.del("highlights",ref);else Store.put("highlights",{...(h||{}),id:ref,ref,color:c,date:today(),createdAt:(h&&h.createdAt)||new Date().toISOString()});closeSheet()});
+    const to=s.querySelector("#va-to");if(to)to.onchange=()=>verseActions(book,ch,v,+to.value);
+    s.querySelectorAll("[data-hl]").forEach(b=>b.onclick=()=>{const c=b.dataset.hl;if(!c)Store.del("highlights",one);else Store.put("highlights",{...(h||{}),id:one,ref:one,color:c,date:today(),createdAt:(h&&h.createdAt)||new Date().toISOString()});closeSheet()});
     s.querySelectorAll("[data-va]").forEach(b=>b.onclick=async()=>{switch(b.dataset.va){
       case"save":if(sv){Store.del("saved",ref);toast("Removed from saved")}else{Store.put("saved",{id:ref,ref,text:txt,savedAt:today()});toast("Verse saved")}closeSheet();break;
       case"note":noteSheet(null,{refs:[ref]});break;
@@ -1949,7 +1953,7 @@ function verseActions(book,ch,v){
       case"heart":if(inHeart){verseSheet(inHeart.id);break}{const o=Store.put("verses",{id:uid(),ref,text:txt,status:"New",addedAt:today(),source:"bible"});if(!currentVerse()||currentVerse().id===o.id)Store.put("settings",{...settings(),currentVerse:o.id});toast("Added to Hidden in My Heart");closeSheet()}break;
       case"altar":altarSheet(null,{scripture:ref,category:"Important Scripture"});break;
       case"copy":try{await navigator.clipboard.writeText(`“${txt}” — ${ref} (KJV)`);toast("Copied")}catch(e){toast("Copying isn't allowed here")}break}});
-    s.querySelectorAll("[data-linkp]").forEach(b=>b.onclick=()=>{const p=Store.get("prayers",b.dataset.linkp);const sc=new Set(p.scriptures||[]);sc.has(ref)?sc.delete(ref):sc.add(ref);Store.put("prayers",{...p,scriptures:[...sc]});toast(sc.has(ref)?"Linked to “"+p.title+"”":"Link removed");verseActions(book,ch,v)});
+    s.querySelectorAll("[data-linkp]").forEach(b=>b.onclick=()=>{const p=Store.get("prayers",b.dataset.linkp);const sc=new Set(p.scriptures||[]);sc.has(ref)?sc.delete(ref):sc.add(ref);Store.put("prayers",{...p,scriptures:[...sc]});toast(sc.has(ref)?"Linked to “"+p.title+"”":"Link removed");verseActions(book,ch,v,v2)});
   });
 }
 function noteSheet(id,prefill){
