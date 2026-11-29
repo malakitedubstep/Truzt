@@ -1012,7 +1012,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v6.7-arcbook",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v6.8-usage",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -2608,6 +2608,18 @@ function recoveryHub(){
    <button class="btn block" id="rh-l" style="margin-top:14px">Later</button>`,s=>{
     s.querySelector("#rh-q").onclick=secQSheet;s.querySelector("#rh-c").onclick=()=>recoverySheet(false);
     s.querySelector("#rh-l").onclick=()=>{try{localStorage.setItem("truzt-rec-snooze",String(Date.now()))}catch(e){}closeSheet()}})}
+const USAGE_GROUPS=[["Files and photos",["chunks"]],["Missionaries and trips",["missionaries","mreports","trips"]],["Prayer",["prayers","churchst","church"]],["Bible study",["notes","highlights","saved","wstudies","verses","reading","plans"]],["Journal and reflections",["reflections","altars","walk","sundays","vision","people"]],["Archive details",["archive"]],["Everything else",null]];
+const fmtBytes=n=>n<1024?n+" B":n<1048576?(n/1024).toFixed(n<10240?1:0)+" KB":(n/1048576).toFixed(n<10485760?1:0)+" MB";
+function myUsage(){const enc=new TextEncoder(),per={};let tot=0;for(const c of COLS){const b=enc.encode(JSON.stringify(Store.data[c]||{})).length;per[c]=b;tot+=b}
+  const used=new Set(),g=USAGE_GROUPS.map(([n,cs])=>{const list=cs||COLS.filter(c=>!used.has(c));list.forEach(c=>used.add(c));return[n,list.reduce((a,c)=>a+(per[c]||0),0)]}).filter(x=>x[1]>200);
+  return{tot,g}}
+function usageBlock(){const U=myUsage();return `<p class="wssum" style="margin:2px 0 8px">You're using <b>${fmtBytes(U.tot)}</b></p>
+  ${U.g.map(([n,b])=>`<div class="wsb"><span>${esc(n)}</span><i style="--w:${Math.max(2,Math.round(b/U.tot*100))}%"></i><b style="width:auto;min-width:54px">${fmtBytes(b)}</b></div>`).join("")}
+  <p class="small muted" style="margin-top:8px;line-height:1.5">Photos and files take the most room. There's no limit right now. If that changes, you'll be told well ahead, and you can always download or delete your things.</p>`}
+async function usageSheet(){let rows=[];try{const {data,error}=await Store.sb.rpc("admin_usage");if(error)throw error;rows=data||[]}catch(e){return toast("The storage report isn't set up yet.")}
+  const tot=rows.reduce((a,r)=>a+(+r.total_bytes||0),0),mx=Math.max(1,...rows.map(r=>+r.total_bytes||0));
+  openSheet("Storage by person",`<p class="wssum" style="margin:0 0 4px"><b>${fmtBytes(tot)}</b> across ${rows.length} account${rows.length===1?"":"s"}</p><p class="small muted" style="margin:0 0 12px">The free database holds about 500 MB. Files and photos are usually most of it.</p>
+   <div class="list">${rows.map(r=>`<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><div class="t">${esc(r.username)}</div><b>${fmtBytes(+r.total_bytes||0)}</b></div><div class="tbar sm"><div class="bar"><span style="width:${Math.round((+r.total_bytes||0)/mx*100)}%"></span></div></div><div class="small muted" style="margin-top:4px">Files ${fmtBytes(+r.file_bytes||0)} · ${r.items} items${r.last_active?` · active ${fmt(String(r.last_active).slice(0,10))}`:""}</div></div>`).join("")}</div>`)}
 let isAdmin=false,helpN=0;
 async function adminCheck(){try{const {data}=await Store.sb.rpc("is_admin");isAdmin=!!data;if(!isAdmin)return;const r=await Store.sb.rpc("admin_help_list");helpN=(r.data||[]).length;if(helpN){toast(`${helpN} ${helpN===1?"person needs":"people need"} help signing in. See Settings.`)}if(route==="settings"&&!sheetEl)render()}catch(e){}}
 const tmpPw=()=>{const w=["grace","faith","hope","light","peace","psalm","shepherd","mercy","cross","lamb","vine","rock"],a=new Uint32Array(3);crypto.getRandomValues(a);return `${w[a[0]%w.length]}-${w[a[1]%w.length]}-${1000+a[2]%9000}`};
@@ -2640,7 +2652,7 @@ function deleteAccountSheet(){
       catch(e){g.disabled=false;g.textContent="Delete everything";toast("Couldn't delete. Check your connection and try again.")}}})}
 function accountBlock(){
   if(Store.mode==="supabase"&&Store.account)return `<p class="muted" style="margin-bottom:12px">Signed in as <b style="color:var(--ink)">${esc(Store.account.username)}</b>. Your entries are private to your account.</p><div class="two"><button class="btn" id="st-pw">Change password</button><button class="btn" id="st-out">Sign out</button></div>
-   ${isAdmin?`<div class="label" style="margin:16px 0 6px">App owner</div><button class="btn ${helpN?"gold":""} block" id="st-help">Help requests${helpN?` · ${helpN}`:""}</button>`:""}
+   ${isAdmin?`<div class="label" style="margin:16px 0 6px">App owner</div><button class="btn ${helpN?"gold":""} block" id="st-help">Help requests${helpN?` · ${helpN}`:""}</button><button class="btn block" id="st-use" style="margin-top:8px">Storage by person</button>`:""}
    <div class="label" style="margin:16px 0 6px">Account recovery (optional)</div><p class="small muted" style="margin:0 0 8px;line-height:1.5">Set these up so you can reset a forgotten password yourself. If you ever get stuck, the sign-in screen also lets you ask the app owner for help.</p><div class="two"><button class="btn gold" id="st-sq">${recQ?"Change questions":"Security questions"}</button><button class="btn" id="st-rec">Recovery code</button></div>
    <button class="btn danger block" id="st-del" style="margin-top:14px">Delete my account</button>`;
   if(Store.mode==="claude")return `<p class="muted">Signed in with your Claude account. Your entries are private: anyone else who opens this page gets their own empty Truzt, and can't see yours.</p><p class="small muted" style="margin-top:10px">To give a friend their own login here, share this artifact with them with edit access (they need a Claude account). For separate logins by email, use the free GitHub + Supabase version (see the README).</p>`;
@@ -2656,6 +2668,7 @@ function viewSettings(){
   <section class="panel"><h3 style="margin-bottom:8px">Account</h3>${accountBlock()}</section>
   <section class="panel"><h3 style="margin-bottom:6px">Feedback</h3><p class="small muted" style="margin-bottom:12px">Something confusing, broken, or missing? Tell us. It helps shape Truzt.</p><button class="btn block" data-act="feedback">${ic("chat")}Send feedback</button></section>
   <section class="panel"><div class="field"><label for="st-n">What should Truzt call you?</label><input type="text" id="st-n" value="${esc(s.name||"")}"></div><button class="btn primary" id="st-save">Save name</button></section>
+  <section class="panel"><h3 style="margin-bottom:8px">Storage</h3>${usageBlock()}</section>
   <section class="panel"><h3 style="margin-bottom:8px">Your data</h3><div class="statusbar"><span class="dot ${Store.mode!=="device"?"ok":""}"></span>${where}</div>
    <p class="small muted" style="margin:12px 0">A backup is your whole walk in one block of text. Keep a copy somewhere safe (email it to yourself, or save it in your GitHub folder).</p>
    <div class="actions"><button class="btn" data-x="tour">Show welcome tour</button><button class="btn" data-x="dlbackup">Download backup file</button><button class="btn" id="st-exp">Copy backup</button><button class="btn" id="st-imp">Restore from backup</button></div></section>
@@ -3298,6 +3311,7 @@ function render(){
     if($("#st-rec"))$("#st-rec").onclick=()=>recoverySheet(false);
     if($("#st-sq"))$("#st-sq").onclick=secQSheet;
     if($("#st-help"))$("#st-help").onclick=helpSheet;
+    if($("#st-use"))$("#st-use").onclick=usageSheet;
     if($("#st-del"))$("#st-del").onclick=deleteAccountSheet;
     if($("#st-out"))$("#st-out").onclick=async()=>{if(await confirmBox("Sign out of Truzt on this device?","Sign out"))Store.account.signOut()};
     $("#st-save").onclick=()=>{Store.put("settings",{...settings(),name:$("#st-n").value.trim()});toast("Saved")};
