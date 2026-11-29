@@ -958,7 +958,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v5.8-missions",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v5.9-homemiss",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -1020,6 +1020,7 @@ function viewHome(){
     <div class="actions">${prayables().some(x=>!x.answered)?`<button class="btn primary" data-act="ptime">${ic("flame")}Prayer time</button>`:""}${activePrayers().length?`<button class="btn" data-act="choosePrayers">${ic("check")}Choose for today</button>`:""}<button class="btn" data-act="addPrayer">${ic("plus")}Add request</button></div>
   </section>
 
+  ${homeMissionary()}
   ${homeChurch()}
   <section class="panel malachite" aria-labelledby="h-h">
     <div class="ph"><span class="ic">${pic("heart")}</span><div class="grow"><h2 id="h-h">Hidden in My Heart</h2><div class="label">${review?"Review a verse you've memorized":"Your current verse"}</div></div></div>
@@ -1596,6 +1597,25 @@ const mAv=(m,sz)=>m.photo?`<img class="mav" src="${esc(m.photo)}" alt="" style="
 const mPrayers=id=>Store.all("prayers").filter(p=>p.missionaryId===id);
 const mReports=id=>Store.all("mreports").filter(r=>r.mid===id).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
 async function mShrink(f,max){const u=URL.createObjectURL(f);try{const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u});const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.82)}finally{URL.revokeObjectURL(u)}}
+function mPickSet(){return Store.get("settings","mpick")||{id:"mpick",pin:null,off:0}}
+function homeMissionary(){
+  const L=Store.all("missionaries").sort((a,b)=>a.name.localeCompare(b.name));
+  if(!L.length)return `<button class="panel qa" data-go="missions">${ic("compass")}<span><b>Missionaries</b><small>Add the missionaries you support and pray for</small></span>${ic("chev")}</button>`;
+  const st=mPickSet();let m=st.pin&&Store.get("missionaries",st.pin);
+  if(!m)m=L[((dayIndex()+(st.off||0))%L.length+L.length)%L.length];
+  const open=mPrayers(m.id).filter(p=>p.status!=="answered");const req=open.length?open[(dayIndex()+(st.off||0))%open.length]:null;
+  return `<section class="panel" aria-labelledby="h-m">
+    <div class="ph"><span class="ic">${pic("compass")}</span><div class="grow"><h2 id="h-m">Pray for a missionary</h2><div class="label">${st.pin&&Store.get("missionaries",st.pin)?"Your chosen missionary":"A different one each day"}</div></div>${L.length>1?`<button class="iconbtn" data-act="mShuffle" aria-label="Show another missionary">${ic("shuffle")}</button>`:""}</div>
+    <button class="row" data-mopen="${m.id}" style="align-items:center">${mAv(m,54)}<div class="main"><div class="t">${esc(m.name)}</div><div class="s">${esc([m.field,m.org].filter(Boolean).join(" · "))}</div></div>${ic("chev")}</button>
+    ${req?`<button class="row" data-prayer="${esc(req.id)}" style="margin-top:8px"><div class="main"><div class="small muted">Pray today</div><div class="t" style="font-weight:500">${esc(req.description||req.title)}</div></div></button>`:`<p class="small muted" style="margin:10px 0 0">No open requests saved for them. Ask how you can pray, or paste their latest letter.</p>`}
+    <div class="actions">${req?`<button class="btn primary" data-act="mPrayed" data-pid="${esc(req.id)}">${ic("flame")}I prayed</button>`:""}<button class="btn" data-act="mChoose">${ic("check")}Choose</button><button class="btn" data-go="missions">All missionaries ${ic("chev")}</button></div>
+  </section>`}
+function mChooseSheet(){
+  const L=Store.all("missionaries").sort((a,b)=>a.name.localeCompare(b.name)),st=mPickSet();
+  openSheet("Missionary on Home",`<p class="small muted" style="margin:0 0 10px">Pick one to keep on your Home page, or let it change each day.</p>
+   <div class="list"><button class="row pickrow" data-mp="" aria-pressed="${!st.pin}"><span class="chk"></span><div class="main"><div class="t">A different one each day</div><div class="s">Rotates through all ${L.length}</div></div></button>
+   ${L.map(m=>`<button class="row pickrow" data-mp="${m.id}" aria-pressed="${st.pin===m.id}" style="align-items:center"><span class="chk"></span>${mAv(m,36)}<div class="main"><div class="t">${esc(m.name)}</div><div class="s">${esc(m.field||"")}</div></div></button>`).join("")}</div>`,s=>{
+    s.querySelectorAll("[data-mp]").forEach(b=>b.onclick=()=>{Store.put("settings",{...mPickSet(),pin:b.dataset.mp||null});closeSheet();toast(b.dataset.mp?"Pinned to Home":"Changes each day")})})}
 function viewMissions(){
   const L=Store.all("missionaries").sort((a,b)=>a.name.localeCompare(b.name));
   return band("mountains","Missionaries","“How shall they preach, except they be sent?”","","Romans 10:15")+`
@@ -1888,6 +1908,9 @@ document.addEventListener("click",async e=>{
     case"nextCh":stepCh(1);break;
     case"hist":histSheet();break;
     case"histBack":{const h=(r.hist||[]).find((x,i)=>i>0&&!(x.book===r.book&&x.ch===r.ch));if(h){planCtx=null;goChapter(h.book,h.ch,h.v,"back")}break}
+    case"mShuffle":{const st=mPickSet();Store.put("settings",{...st,pin:null,off:(st.off||0)+1});render();break}
+    case"mChoose":mChooseSheet();break;
+    case"mPrayed":{const pr=Store.get("prayers",b.dataset.pid);if(pr){Store.put("prayers",{...pr,prayed:[...(pr.prayed||[]),today()]});toast("Prayed. Thank you for standing with them.")}break}
     case"strongs":Store.put("settings",{...r,strongs:!r.strongs});render();break;
     case"sLookup":sLookupSheet();break;
     case"rbg":{const order=["dark","sepia","light"],nx=order[(order.indexOf(r.bg||"dark")+1)%3];Store.put("settings",{...r,bg:nx});render();toast({dark:"Dark page",sepia:"Sepia page",light:"Light page"}[nx]);break}
