@@ -383,7 +383,10 @@ body{background:var(--bg);background-attachment:scroll}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .app{max-width:560px}
 main{padding:0 20px}
-.top{background:linear-gradient(var(--bg) 70%,transparent);padding:8px 12px}
+.top{background:linear-gradient(var(--bg) 70%,transparent);padding:8px 12px;grid-template-columns:92px 1fr 92px}
+.tl{grid-column:1;grid-row:1;display:flex;gap:4px}
+#backBtn{grid-column:1;grid-row:1}
+#bellBadge,#msgBadge{position:absolute;top:2px;right:0;margin:0;min-width:18px;height:18px;font-size:11px}
 .brand{font:600 18px/1 Cinzel,var(--serif);letter-spacing:.22em;color:var(--goldtext);background:none;-webkit-text-fill-color:currentColor;filter:none;text-transform:uppercase}
 .blogo{width:24px;height:24px;border-radius:7px;vertical-align:-6px;margin-right:10px;box-shadow:none}
 .iconbtn{border-radius:var(--rc)}
@@ -512,6 +515,12 @@ mark{background:rgba(198,172,112,.30)}
 .bub.me{align-self:flex-end;border-radius:16px 16px 4px 16px;background:var(--gold);color:var(--btnink)}
 .composer2{display:flex;gap:8px;position:sticky;bottom:calc(84px + env(safe-area-inset-bottom));padding:10px 0;background:var(--bg)}
 .composer2 input{flex:1}
+.av{overflow:hidden}.av img{width:100%;height:100%;object-fit:cover;display:block}
+.avbig{width:96px;height:96px;border-radius:50%;object-fit:cover;border:1px solid var(--line2);display:block;margin:0 auto}
+.profhead{text-align:center;margin-bottom:14px}.profhead .av.big{margin:0 auto}
+.pfield{border-top:1px solid var(--line);padding:12px 0}.pfield .label{margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.myprof{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px 18px;margin-bottom:14px;color:var(--ink)}
 .chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--muted);line-height:1.45}.chk input{margin-top:3px;width:18px;height:18px;accent-color:var(--gold)}
 
 #lock{position:fixed;inset:0;z-index:120;background:var(--bg);display:grid;place-items:center;padding:20px;overflow:auto}
@@ -565,9 +574,9 @@ mark{background:rgba(198,172,112,.30)}
 <div class="app">
   <header class="top">
     <button class="iconbtn" id="backBtn" aria-label="Back" hidden><svg class="i"><use href="#i-back"/></svg></button>
-    <button class="iconbtn" id="bellBtn" aria-label="Today's reminders" style="grid-column:1;grid-row:1;position:relative"><svg class="i"><use href="#i-bell"/></svg><span class="badge" id="bellBadge" hidden></span></button>
+    <div class="tl"><button class="iconbtn" id="bellBtn" aria-label="Today's reminders" style="position:relative"><svg class="i"><use href="#i-bell"/></svg><span class="badge" id="bellBadge" hidden></span></button><button class="iconbtn" id="msgBtn" aria-label="Messages" style="position:relative" hidden><svg class="i"><use href="#i-chat"/></svg><span class="badge" id="msgBadge" hidden></span></button></div>
     <div class="brand" style="grid-column:2"><img src="images/logo.jpg" alt="" class="blogo">Truzt</div>
-    <button class="iconbtn" data-go="settings" aria-label="Settings" style="grid-column:3"><svg class="i"><use href="#i-gear"/></svg></button>
+    <button class="iconbtn" data-go="settings" aria-label="Settings" style="grid-column:3;justify-self:end"><svg class="i"><use href="#i-gear"/></svg></button>
   </header>
   <main id="view" aria-live="polite"></main>
   
@@ -811,7 +820,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v3-community",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v4-profiles",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -1690,7 +1699,7 @@ function morningPopup(){
   el.addEventListener("click",e=>{if(e.target.closest("[data-popen]")){el.remove();notifSheet()}else if(e.target.closest("[data-pclose]"))el.remove()});
   document.body.append(el);setTimeout(()=>el.classList.add("show"),30);setTimeout(()=>{if(el.isConnected){el.classList.remove("show");setTimeout(()=>el.remove(),400)}},14000);
 }
-document.addEventListener("click",e=>{if(e.target.closest("#bellBtn"))notifSheet();if(e.target.closest("#fbBtn"))feedbackSheet()});
+document.addEventListener("click",e=>{if(e.target.closest("#bellBtn"))notifSheet();if(e.target.closest("#msgBtn")){COM.tab="msgs";COM.chat=null;COM.fLoaded=false;go("community");return}if(e.target.closest("#fbBtn"))feedbackSheet()});
 /* ================= Other views ================= */
 let prayerTab="pray", prayerCat="All";
 function viewPrayer(){
@@ -2186,6 +2195,7 @@ showLock();
 /* ===== Community: a prayer-centered feed, friends and messages (needs a Truzt account) ===== */
 const COM={tab:"feed",me:null,checked:false,loading:false,err:"",uid:null,feed:[],feedDone:false,friends:[],fLoaded:false,q:"",people:null,chat:null,msgs:[],unread:0,timer:null};
 const comRe=()=>{if(route==="community"&&!sheetEl)render()};
+const avh=(name,thumb,cls='')=>`<span class="av ${cls}">${thumb?`<img src="${esc(thumb)}" alt="">`:esc(initial(name))}</span>`;
 const initial=n=>(String(n||"?").trim()[0]||"?").toUpperCase();
 const dots3='<svg class="i" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
 async function comInit(){
@@ -2203,16 +2213,16 @@ async function comFriends(){
   const {data,error}=await Store.sb.rpc("my_friends");if(error){COM.err="Couldn't load friends.";return}COM.friends=data||[];COM.fLoaded=true;
   COM.unread=COM.friends.reduce((a,f)=>a+Number(f.unread||0),0);comDot()}
 async function comUnread(){if(!cirOK()||!COM.me)return;try{const {count}=await Store.sb.from("messages").select("id",{count:"exact",head:true}).eq("recipient",COM.uid).is("read_at",null);COM.unread=count||0;comDot()}catch(e){}}
-function comDot(){const t=document.querySelector('.tab[data-go=community]');if(t)t.classList.toggle("hasdot",COM.unread>0)}
+function comDot(){const t=document.querySelector('.tab[data-go=community]');if(t)t.classList.toggle("hasdot",COM.unread>0);const b=$("#msgBadge");if(b){b.hidden=!COM.unread;b.textContent=COM.unread>9?"9+":COM.unread}}
 setInterval(()=>{if(!document.hidden)comUnread()},60000);
 function comCard(p){const name=p.anon?"Anonymous":(p.author_name||p.author_username||"Someone"),n=Number(p.prayed_count||0);
-  return `<article class="panel post"><header class="phead"><span class="av ${p.anon?"anon":""}">${p.anon?"?":esc(initial(name))}</span>
-    <div class="grow">${p.anon||!p.author_id||p.mine?`<b class="pname">${esc(p.mine?(p.anon?"You (anonymous)":"You"):name)}</b>`:`<button class="pname linkish" data-x="comPerson" data-id="${esc(p.author_id)}">${esc(name)}</button>`}
+  return `<article class="panel post"><header class="phead">${p.anon?`<span class="av anon">?</span>`:avh(name,p.author_thumb)}
+    <div class="grow">${p.anon||!p.author_id?`<b class="pname">${esc(p.mine?"You (anonymous)":name)}</b>`:`<button class="pname linkish" data-x="comPerson" data-id="${esc(p.author_id)}">${esc(p.mine?"You":name)}</button>`}
     <div class="small muted">${p.author_username&&!p.anon?`@${esc(p.author_username)} · `:""}${esc(ago(p.created_at))}</div></div>
     <button class="iconbtn" data-x="comMenu" data-id="${esc(p.id)}" aria-label="More options">${dots3}</button></header>
     <p class="pbody">${esc(p.body)}</p>${p.answered?`<div class="chip gold" style="margin-bottom:12px">Answered</div>`:""}
-    <div class="pfoot"><button class="btn pray ${p.prayed_by_me?"on":""}" data-x="comPray" data-id="${esc(p.id)}" aria-pressed="${!!p.prayed_by_me}"><span aria-hidden="true">🙏</span>${p.prayed_by_me?"Prayed today":"I prayed"}</button>
-    <span class="small muted pcount">${n} prayer${n===1?"":"s"} logged</span>${p.mine?"":`<button class="linkbtn" data-x="comAdd" data-id="${esc(p.id)}">${ic("plus")}Add to my list</button>`}</div></article>`}
+    <div class="pfoot"><button class="btn pray ${p.prayed_by_me?"on":""}" data-x="comPray" data-id="${esc(p.id)}" aria-pressed="${!!p.prayed_by_me}"><span aria-hidden="true">🙏</span>${p.prayed_by_me?"Lifted up":"Lift up"}</button>
+    <span class="small muted pcount">${n?`${n} lifted up`:"Be the first to lift this up"}</span>${p.mine?"":`<button class="linkbtn" data-x="comAdd" data-id="${esc(p.id)}">${ic("plus")}Add to my list</button>`}</div></article>`}
 function viewCommunity(){
   const hd=band("mountains","Community","“Therefore encourage one another and build one another up.”","","1 Thessalonians 5:11");
   if(!cirOK())return hd+`<section class="panel"><div class="ph"><span class="ic">${ic("people")}</span><div class="grow"><h3>Pray with others</h3></div></div><p class="muted">Share prayer requests, pray for others, make friends and send messages. Community needs a Truzt account, so sign in to join.</p></section>`;
@@ -2222,16 +2232,17 @@ function viewCommunity(){
   if(COM.chat)return comChatView();
   const segs=`<div class="segs">${[["feed","Prayer feed"],["friends","Friends"],["msgs","Messages"]].map(([k,t])=>`<button class="seg ${COM.tab===k?"on":""}" data-x="comTab" data-t="${k}">${t}${k==="msgs"&&COM.unread?`<span class="badge">${COM.unread}</span>`:""}</button>`).join("")}</div>`;
   let body="";
-  if(COM.tab==="feed")body=`<button class="panel composer" data-x="comPost"><span class="av">${esc(initial(COM.me.display_name))}</span><span class="muted">Share a prayer request…</span></button>
+  if(COM.tab==="feed")body=`<button class="panel composer" data-x="comPost">${avh(COM.me.display_name,COM.me.avatar_thumb)}<span class="muted">Share a prayer request…</span></button>
     ${COM.feed.length?COM.feed.map(comCard).join(""):`<div class="empty">No requests yet. Be the first to share one.</div>`}
     ${COM.feedDone?"":`<button class="btn block" data-x="comMore">Load more</button>`}
     <p class="small muted" style="text-align:center;margin:18px 0 0">In an emergency call 911. For emotional crisis in the US, call or text 988.</p>`;
   else{if(!COM.fLoaded)comFriends().then(comRe);body=COM.tab==="friends"?comFriendsView():comMsgsView()}
   return hd+segs+body}
-function personRow(p,right){return `<div class="row prow"><span class="av">${esc(initial(p.display_name))}</span><div class="main"><button class="pname linkish" data-x="comPerson" data-id="${esc(p.user_id)}">${esc(p.display_name)}</button><div class="small muted">@${esc(p.username)}</div></div>${right||""}</div>`}
+function personRow(p,right){return `<div class="row prow">${avh(p.display_name,p.avatar_thumb)}<div class="main"><button class="pname linkish" data-x="comPerson" data-id="${esc(p.user_id)}">${esc(p.display_name)}</button><div class="small muted">@${esc(p.username)}</div></div>${right||""}</div>`}
 function comFriendsView(){
   const inc=COM.friends.filter(f=>f.status==="incoming"),fr=COM.friends.filter(f=>f.status==="friend"),out=COM.friends.filter(f=>f.status==="outgoing");
-  return `<div class="field"><label for="cq">Find people</label><input type="text" id="cq" placeholder="Search by name or username" value="${esc(COM.q)}" autocomplete="off" autocapitalize="none"></div>
+  const me=COM.me;return `<button class="panel myprof" data-x="comProfile">${avh(me.display_name,me.avatar_thumb)}<div class="grow"><b>${esc(me.display_name)}</b><div class="small muted">${me.is_public?"Public profile":"Private profile"} · Edit</div></div>${ic("chev")}</button>
+  <div class="field"><label for="cq">Find people</label><input type="text" id="cq" placeholder="Search by name or username" value="${esc(COM.q)}" autocomplete="off" autocapitalize="none"></div>
   <div id="cres">${COM.q.trim().length>=2?comResults():""}</div>
   ${inc.length?`<div class="label" style="margin:16px 0 8px">Friend requests</div>${inc.map(f=>personRow(f,`<div class="rbtns"><button class="btn primary" data-x="comAcc" data-id="${esc(f.user_id)}">Accept</button><button class="btn" data-x="comDec" data-id="${esc(f.user_id)}">Decline</button></div>`)).join("")}`:""}
   <div class="label" style="margin:16px 0 8px">Your friends</div>
@@ -2241,10 +2252,10 @@ function comResults(){if(COM.people===null)return `<div class="small muted">Sear
   return COM.people.map(p=>personRow(p,p.relation==="friend"?`<span class="small muted">Friends</span>`:p.relation==="sent"?`<span class="small muted">Sent</span>`:p.relation==="received"?`<button class="btn primary" data-x="comAcc" data-id="${esc(p.user_id)}">Accept</button>`:`<button class="btn" data-x="comAdd2" data-id="${esc(p.user_id)}">${ic("plus")}Add</button>`)).join("")}
 function comMsgsView(){const fr=COM.friends.filter(f=>f.status==="friend");
   if(!fr.length)return `<div class="empty">Messages are between friends. Add a friend first, then you can message each other here.</div>`;
-  return fr.map(f=>`<button class="row prow" data-x="comChat" data-id="${esc(f.user_id)}"><span class="av">${esc(initial(f.display_name))}</span><div class="main"><div class="t">${esc(f.display_name)}</div><div class="s">${f.last_body?esc(f.last_body):"Say hello"}</div></div>${Number(f.unread)?`<span class="badge">${f.unread}</span>`:""}</button>`).join("")}
+  return fr.map(f=>`<button class="row prow" data-x="comChat" data-id="${esc(f.user_id)}">${avh(f.display_name,f.avatar_thumb)}<div class="main"><div class="t">${esc(f.display_name)}</div><div class="s">${f.last_body?esc(f.last_body):"Say hello"}</div></div>${Number(f.unread)?`<span class="badge">${f.unread}</span>`:""}</button>`).join("")}
 function comChatView(){const c=COM.chat;
   return `<button class="linkbtn" data-x="comBack" style="margin-bottom:8px">${ic("back")}Messages</button>
-  <div class="chathead"><span class="av">${esc(initial(c.name))}</span><div><b>${esc(c.name)}</b><div class="small muted">@${esc(c.username||"")}</div></div></div>
+  <div class="chathead">${avh(c.name,c.thumb)}<div><b>${esc(c.name)}</b><div class="small muted">@${esc(c.username||"")}</div></div></div>
   <div class="chat" id="chat">${COM.msgs.length?COM.msgs.map(m=>`<div class="bub ${m.sender===COM.uid?"me":""}">${esc(m.body)}<small>${esc(ago(m.created_at))}</small></div>`).join(""):`<div class="empty">No messages yet. Say hello.</div>`}</div>
   <form class="composer2" id="chatform"><input type="text" id="chatin" maxlength="1000" placeholder="Write a message" autocomplete="off"><button class="btn primary" type="submit">Send</button></form>`}
 async function comLoadChat(){const o=COM.chat.id,me=COM.uid;
@@ -2265,9 +2276,9 @@ X.comMore=async b=>{b.disabled=true;try{await comFeed(false)}catch(e){toast("Cou
 X.comJoin=()=>openSheet("Join Community",`<div class="field"><label for="cj-n">Display name</label><input type="text" id="cj-n" maxlength="40" value="${esc(meName())}"></div>
   <div class="field"><label for="cj-b">About you (optional)</label><textarea id="cj-b" maxlength="200" placeholder="A line about your walk with God"></textarea></div>
   <label class="chk"><input type="checkbox" id="cj-ok"><span>I am 18 or older. I will treat others with kindness and won't share private details like addresses or phone numbers.</span></label>
-  <button class="btn primary block" id="cj-go" style="margin-top:14px">Join</button><p class="small muted" style="margin-top:10px">Only your display name, username and what you post here are visible to others. Your private entries are never shared.</p>`,()=>{
+  <button class="btn primary block" id="cj-go" style="margin-top:14px">Join</button><p class="small muted" style="margin-top:10px">Others see your display name and username, plus what you post. Later you can add a photo, church and ministries and choose to make your profile public. Your private entries are never shared.</p>`,()=>{
   $("#cj-go").onclick=async()=>{const n=$("#cj-n").value.trim();if(!n){toast("Add a display name");return}if(!$("#cj-ok").checked){toast("Please confirm to continue");return}$("#cj-go").disabled=true;
-    const row={username:Store.account.username,display_name:n,bio:$("#cj-b").value.trim()||null};const {data,error}=await Store.sb.from("profiles").insert(row).select().single();
+    const row={username:Store.account.username,display_name:n,bio:$("#cj-b").value.trim()||null,is_public:false};const {data,error}=await Store.sb.from("profiles").insert(row).select().single();
     if(error){toast("Couldn't join. Try again.");$("#cj-go").disabled=false;return}COM.me=data;COM.checked=true;try{await comFeed(true)}catch(e){}closeSheet();render();toast("Welcome to the community")}});
 X.comPost=()=>openSheet("Share a prayer request",`<div class="field"><label for="cp-t">What would you like prayer for?</label><textarea id="cp-t" maxlength="1000" rows="5" placeholder="Share what you're comfortable with."></textarea><div class="small muted" id="cp-n" style="text-align:right">0 / 1000</div></div>
   <label class="chk"><input type="checkbox" id="cp-a"><span>Post anonymously (others won't see your name)</span></label>
@@ -2279,7 +2290,7 @@ X.comPost=()=>openSheet("Share a prayer request",`<div class="field"><label for=
     try{await comFeed(true)}catch(e){}closeSheet();render();toast("Posted")}});
 X.comPray=async b=>{const id=b.dataset.id;b.disabled=true;const {data,error}=await Store.sb.rpc("toggle_pray",{p_post:id});b.disabled=false;
   if(error){toast("Couldn't log that. Try again.");return}const r=Array.isArray(data)?data[0]:data,p=COM.feed.find(x=>x.id===id);if(p&&r){p.prayed_by_me=r.prayed;p.prayed_count=r.total}
-  render();if(r&&r.prayed)toast("Logged. Thank you for praying 🙏")};
+  render();if(r&&r.prayed)toast("Lifted up. Thank you for praying 🙏")};
 X.comAdd=b=>{const p=COM.feed.find(x=>x.id===b.dataset.id);if(!p)return;prayerSheet(null,{title:p.body.length>70?p.body.slice(0,67)+"…":p.body,description:p.body,category:"Friends",people:p.anon?"":(p.author_name||"")})};
 X.comMenu=b=>{const p=COM.feed.find(x=>x.id===b.dataset.id);if(!p)return;
   openSheet("Options",`<div class="list">${p.mine?`<button class="row" data-m="ans">${p.answered?"Mark as not answered":"Mark as answered"}</button><button class="row" data-m="del">Delete this post</button>`:`<button class="row" data-m="rep">Report this post</button>${p.author_id?`<button class="row" data-m="blk">Block ${esc(p.author_name||"this person")}</button>`:""}`}</div>`,s=>{
@@ -2291,22 +2302,46 @@ X.comMenu=b=>{const p=COM.feed.find(x=>x.id===b.dataset.id);if(!p)return;
 async function comBlock(id,name){if(!await confirmBox(`Block ${name||"this person"}? You won't see each other's posts or messages.`,"Block"))return;
   const {error}=await Store.sb.rpc("block_user",{p_user:id});if(error){toast("Couldn't block. Try again.");return}COM.fLoaded=false;COM.chat=null;try{await comFeed(true)}catch(e){}render();toast("Blocked")}
 X.comPerson=async b=>{const id=b.dataset.id;const {data}=await Store.sb.rpc("person_info",{p_user:id});const p=Array.isArray(data)?data[0]:data;if(!p){toast("Profile not available");return}
-  const act={none:`<button class="btn primary block" data-m="add">${ic("plus")}Add friend</button>`,sent:`<button class="btn block" disabled>Request sent</button>`,received:`<div class="two"><button class="btn primary block" data-m="acc">Accept</button><button class="btn block" data-m="dec">Decline</button></div>`,friend:`<button class="btn primary block" data-m="msg">Message</button>`}[p.relation];
-  openSheet(p.display_name,`<div style="text-align:center;margin-bottom:14px"><span class="av big">${esc(initial(p.display_name))}</span><div class="small muted" style="margin-top:6px">@${esc(p.username)}</div>${p.bio?`<p style="margin:10px 0 0">${esc(p.bio)}</p>`:""}</div>${act}
-    <div style="display:flex;justify-content:center;gap:22px;margin-top:10px">${p.relation==="friend"?`<button class="linkbtn" data-m="rm">Remove friend</button>`:""}<button class="linkbtn" data-m="blk">Block</button></div>`,s=>{
+  const act={self:`<button class="btn primary block" data-m="edit">Edit my profile</button>`,none:`<button class="btn primary block" data-m="add">${ic("plus")}Add friend</button>`,sent:`<button class="btn block" disabled>Request sent</button>`,received:`<div class="two"><button class="btn primary block" data-m="acc">Accept</button><button class="btn block" data-m="dec">Decline</button></div>`,friend:`<button class="btn primary block" data-m="msg">Message</button>`}[p.relation];
+  const mins=(p.ministries||"").split(",").map(x=>x.trim()).filter(Boolean);
+  const pubd=p.is_public||p.relation==="self";
+  openSheet(p.relation==="self"?"My profile":p.display_name,`<div class="profhead">${p.avatar?`<img class="avbig" src="${esc(p.avatar)}" alt="">`:avh(p.display_name,null,"big")}<h2 style="margin:10px 0 2px">${esc(p.display_name)}</h2><div class="small muted">@${esc(p.username)}${p.relation==="self"?` · ${p.is_public?"Public":"Private"}`:""}</div></div>
+    ${p.church?`<div class="pfield"><div class="label">Church</div><div>${esc(p.church)}</div></div>`:""}
+    ${mins.length?`<div class="pfield"><div class="label">Ministries</div><div class="chips">${mins.map(m=>`<span class="chip">${esc(m)}</span>`).join("")}</div></div>`:""}
+    ${p.bio?`<div class="pfield"><div class="label">About</div><p style="margin:0;white-space:pre-wrap;overflow-wrap:anywhere">${esc(p.bio)}</p></div>`:""}
+    ${!pubd?`<p class="small muted" style="text-align:center;margin:12px 0">This profile is private.</p>`:""}
+    <div style="margin-top:14px">${act}</div>
+    ${p.relation==="self"?"":`<div style="display:flex;justify-content:center;gap:22px;margin-top:10px">${p.relation==="friend"?`<button class="linkbtn" data-m="rm">Remove friend</button>`:""}<button class="linkbtn" data-m="blk">Block</button></div>`}`,s=>{
     s.querySelectorAll("[data-m]").forEach(r=>r.onclick=async()=>{const m=r.dataset.m;
-      if(m==="add"){const {error}=await Store.sb.rpc("friend_request",{p_user:id});closeSheet();COM.fLoaded=false;toast(error?"Couldn't send. Try again.":"Friend request sent");render()}
+      if(m==="edit"){closeSheet();setTimeout(X.comProfile,50)}
+      else if(m==="add"){const {error}=await Store.sb.rpc("friend_request",{p_user:id});closeSheet();COM.fLoaded=false;toast(error?"Couldn't send. Try again.":"Friend request sent");render()}
       else if(m==="acc"){await Store.sb.rpc("respond_friend",{p_user:id,p_accept:true});closeSheet();COM.fLoaded=false;toast("You're now friends");render()}
       else if(m==="dec"){await Store.sb.rpc("respond_friend",{p_user:id,p_accept:false});closeSheet();COM.fLoaded=false;render()}
-      else if(m==="msg"){closeSheet();comOpenChat(id,p.display_name,p.username)}
+      else if(m==="msg"){closeSheet();comOpenChat(id,p.display_name,p.username,null)}
       else if(m==="rm"){closeSheet();if(await confirmBox(`Remove ${p.display_name} from your friends?`,"Remove")){await Store.sb.rpc("remove_friend",{p_user:id});COM.fLoaded=false;render()}}
       else if(m==="blk"){closeSheet();comBlock(id,p.display_name)}})})};
+function squareJpeg(src,size,q){return new Promise(res=>{const im=new Image();im.onload=()=>{const m=Math.min(im.width,im.height),c=document.createElement("canvas");c.width=c.height=size;c.getContext("2d").drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,size,size);res(c.toDataURL("image/jpeg",q))};im.src=src})}
+X.comProfile=()=>{const me=COM.me;let av=me.avatar||null,th=me.avatar_thumb||null;
+  openSheet("My profile",`<div class="profhead"><div id="pf-av">${av?`<img class="avbig" src="${esc(av)}" alt="">`:avh(me.display_name,null,"big")}</div>
+    <div style="display:flex;gap:16px;justify-content:center;margin-top:8px"><button class="linkbtn" id="pf-ph">Change photo</button><button class="linkbtn" id="pf-rm" ${av?"":"hidden"}>Remove</button></div></div>
+    <div class="field"><label for="pf-n">Display name</label><input type="text" id="pf-n" maxlength="40" value="${esc(me.display_name)}"></div>
+    <div class="field"><label for="pf-c">Church I attend</label><input type="text" id="pf-c" maxlength="80" value="${esc(me.church||"")}" placeholder="Name of your church"></div>
+    <div class="field"><label for="pf-m">Ministries I'm involved in</label><input type="text" id="pf-m" maxlength="200" value="${esc(me.ministries||"")}" placeholder="Separate with commas, e.g. Worship team, Youth"></div>
+    <div class="field"><label for="pf-b">About me</label><textarea id="pf-b" maxlength="300" rows="4" placeholder="A little about your walk with God">${esc(me.bio||"")}</textarea></div>
+    <label class="chk"><input type="checkbox" id="pf-p" ${me.is_public?"checked":""}><span><b>Make my profile public.</b> Everyone in Truzt can see my photo, church, ministries and about. When off, others see only my name and username.</span></label>
+    <button class="btn primary block" id="pf-go" style="margin-top:14px">Save profile</button>`,()=>{
+    $("#pf-ph").onclick=()=>pickPhoto(async data=>{av=await squareJpeg(data,256,.8);th=await squareJpeg(data,64,.7);$("#pf-av").innerHTML=`<img class="avbig" src="${av}" alt="">`;$("#pf-rm").hidden=false});
+    $("#pf-rm").onclick=()=>{av=null;th=null;$("#pf-av").innerHTML=avh($("#pf-n").value||me.display_name,null,"big");$("#pf-rm").hidden=true};
+    $("#pf-go").onclick=async()=>{const n=$("#pf-n").value.trim();if(!n){toast("Add a display name");return}$("#pf-go").disabled=true;
+      const row={display_name:n,church:$("#pf-c").value.trim()||null,ministries:$("#pf-m").value.trim()||null,bio:$("#pf-b").value.trim()||null,is_public:$("#pf-p").checked,avatar:av,avatar_thumb:th};
+      const {data,error}=await Store.sb.from("profiles").update(row).eq("user_id",COM.uid).select().single();
+      if(error){toast("Couldn't save. Try again.");$("#pf-go").disabled=false;return}COM.me=data;try{await comFeed(true)}catch(e){}closeSheet();render();toast("Profile saved")}})};
 X.comAdd2=async b=>{const {error}=await Store.sb.rpc("friend_request",{p_user:b.dataset.id});toast(error?"Couldn't send. Try again.":"Friend request sent");COM.fLoaded=false;COM.people=null;if(COM.q)Store.sb.rpc("search_people",{p_q:COM.q}).then(({data})=>{COM.people=data||[];comRe()});render()};
 X.comAcc=async b=>{await Store.sb.rpc("respond_friend",{p_user:b.dataset.id,p_accept:true});COM.fLoaded=false;toast("You're now friends");render()};
 X.comDec=async b=>{await Store.sb.rpc("respond_friend",{p_user:b.dataset.id,p_accept:false});COM.fLoaded=false;render()};
-function comOpenChat(id,name,username){COM.tab="msgs";COM.chat={id,name,username};COM.msgs=[];go("community");render();comLoadChat();clearInterval(COM.timer);
+function comOpenChat(id,name,username,thumb){COM.tab="msgs";COM.chat={id,name,username,thumb};COM.msgs=[];go("community");render();comLoadChat();clearInterval(COM.timer);
   COM.timer=setInterval(()=>{if(!(route==="community"&&COM.chat)){clearInterval(COM.timer);return}if(!document.hidden)comLoadChat()},12000)}
-X.comChat=b=>{const f=COM.friends.find(x=>x.user_id===b.dataset.id);if(f)comOpenChat(f.user_id,f.display_name,f.username)};
+X.comChat=b=>{const f=COM.friends.find(x=>x.user_id===b.dataset.id);if(f)comOpenChat(f.user_id,f.display_name,f.username,f.avatar_thumb)};
 X.comBack=()=>{COM.chat=null;clearInterval(COM.timer);COM.fLoaded=false;render()};
 
 const VIEWS={community:viewCommunity,home:viewHome,vision:viewVision,walk:viewWalk,sunday:viewSunday,stewardship:viewSteward,archive:viewArchive,fellowship:viewFellowship,search:viewSearch,word:viewWord,prayer:viewPrayer,more:viewMore,altars:viewAltars,heart:viewHeart,settings:viewSettings};
@@ -2318,7 +2353,7 @@ function render(){
   v.innerHTML=VIEWS[route]?VIEWS[route]():SOON[route]?viewSoon(route):viewHome();
   const tab=TABS.includes(route)?route:SUB[route]||"home";
   document.querySelectorAll(".tab").forEach(t=>t.dataset.go===tab?t.setAttribute("aria-current","page"):t.removeAttribute("aria-current"));
-  $("#backBtn").hidden=TABS.includes(route);$("#bellBtn").hidden=!TABS.includes(route);updateBell();
+  $("#backBtn").hidden=TABS.includes(route);$(".tl").hidden=!TABS.includes(route);$("#msgBtn").hidden=!cirOK();updateBell();comDot();
   if(route==="settings"){
     document.querySelectorAll("button[data-theme-pick]").forEach(b=>b.onclick=()=>{Store.put("settings",{...settings(),theme:b.dataset.themePick});applySkin();render();toast({dark:"Dark theme",light:"Light theme",auto:"Matching your device"}[b.dataset.themePick])});
     if($("#st-pw"))$("#st-pw").onclick=()=>openSheet("Change password",`<div class="field"><label for="cp1">New password</label><input id="cp1" type="password" autocomplete="new-password"></div><div class="field"><label for="cp2">Confirm new password</label><input id="cp2" type="password" autocomplete="new-password"></div><p class="small" id="cp-m" style="color:#ffb3ae;min-height:18px;margin-bottom:8px"></p><button class="btn primary block" id="cp-go">Save new password</button>`,()=>{$("#cp-go").onclick=async()=>{const a=$("#cp1").value;if(a.length<6){$("#cp-m").textContent="At least 6 characters.";return}if(a!==$("#cp2").value){$("#cp-m").textContent="The two passwords don't match.";return}try{await Store.account.changePassword(a);closeSheet();toast("Password changed")}catch(e){$("#cp-m").textContent=String(e.message||e)}}});
