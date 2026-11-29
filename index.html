@@ -898,7 +898,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v5.0-streak",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v5.1-activity",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -1782,16 +1782,27 @@ function notifItems(){
   const dis=notifState().dismissed||{};return items.filter(i=>dis[i.k]!==t);
 }
 function fmtTime(t){const [h,m]=String(t).split(":").map(Number);if(isNaN(h))return t;const d=new Date();d.setHours(h,m||0,0,0);return d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}
-function updateBell(){const b=$("#bellBadge");if(!b)return;const n=notifItems().length;b.hidden=!n;b.textContent=n>9?"9+":String(n)}
+function updateBell(){const b=$("#bellBadge");if(!b)return;const n=notifItems().length+ACT.items.length;b.hidden=!n;b.textContent=n>9?"9+":String(n)}
 function dismissNotif(keys){const st=notifState();const dis={...(st.dismissed||{})};const t=today();for(const k in dis)if(dis[k]!==t)delete dis[k];keys.forEach(k=>dis[k]=t);Store.put("settings",{...st,dismissed:dis})}
+const ACT={items:[],last:0};
+const actTitle=a=>a.kind==="lift"?`${a.n} ${Number(a.n)===1?"person":"people"} lifted up your prayer request`:a.kind==="comment"?(Number(a.n)===1?`${a.who||"Someone"} encouraged your prayer request`:`${a.n} new encouragements on your prayer request`):`${a.who||"Someone"} sent you a friend request`;
+async function actLoad(force){if(!cirOK())return;if(!force&&Date.now()-ACT.last<90000)return;ACT.last=Date.now();
+  const seen=(Store.get("settings","actseen")||{}).t||null;
+  try{const {data,error}=await Store.sb.rpc("my_activity",{p_since:seen});if(!error){ACT.items=data||[];updateBell()}}catch(e){}}
+function actSeen(){Store.put("settings",{id:"actseen",t:new Date().toISOString()});ACT.items=ACT.items.filter(a=>a.kind==="friend");updateBell()}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)actLoad(true)});setInterval(()=>{if(!document.hidden)actLoad(true)},180000);
 function notifSheet(){
-  const items=notifItems();
-  openSheet("Today",items.length?`<p class="small muted" style="margin-bottom:12px">${new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"})}</p><div class="list">${items.map(i=>`<div class="row nrow"><span class="ph" style="margin:0"><span class="ic">${pic(i.icon)}</span></span><button class="main" ${i.open} style="background:none;border:0;text-align:left;padding:0"><div class="t">${esc(i.title)}</div><div class="s">${esc(i.sub)}</div></button><button class="iconbtn" data-ndis="${esc(i.k)}" aria-label="Dismiss for today">${ic("x")}</button></div>`).join("")}</div><button class="btn ghost" id="n-all" style="margin-top:12px">Dismiss all for today</button>`
-    :`<div class="empty">Nothing waiting right now. Reminders you set on prayer requests will show here on the days they're due.</div>`,s=>{
+  const items=notifItems(),acts=ACT.items.slice();
+  const actHtml=acts.length?`<div class="label" style="margin:0 0 8px">Community</div><div class="list" style="margin-bottom:14px">${acts.map(a=>`<button class="row nrow" data-ago="${a.kind==="friend"?"friends":"feed"}"><span class="ph" style="margin:0"><span class="ic">${pic(a.kind==="friend"?"people":a.kind==="comment"?"pen":"heart")}</span></span><div class="main"><div class="t">${esc(actTitle(a))}</div>${a.body?`<div class="s">${esc(a.body)}</div>`:""}</div>${ic("chev")}</button>`).join("")}</div>`:"";
+  const rem=items.length?`${acts.length?`<div class="label" style="margin:0 0 8px">Reminders</div>`:""}<div class="list">${items.map(i=>`<div class="row nrow"><span class="ph" style="margin:0"><span class="ic">${pic(i.icon)}</span></span><button class="main" ${i.open} style="background:none;border:0;text-align:left;padding:0"><div class="t">${esc(i.title)}</div><div class="s">${esc(i.sub)}</div></button><button class="iconbtn" data-ndis="${esc(i.k)}" aria-label="Dismiss for today">${ic("x")}</button></div>`).join("")}</div><button class="btn ghost" id="n-all" style="margin-top:12px">Dismiss all for today</button>`:"";
+  openSheet("Today",(acts.length||items.length)?`<p class="small muted" style="margin-bottom:12px">${new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"})}</p>${actHtml}${rem}`
+    :`<div class="empty">Nothing waiting right now. Reminders you set on prayer requests, and activity on your prayer requests, will show here.</div>`,s=>{
     s.querySelectorAll("[data-ndis]").forEach(b=>b.onclick=()=>{dismissNotif([b.dataset.ndis]);closeSheet(true);notifSheet()});
+    s.querySelectorAll("[data-ago]").forEach(b=>b.onclick=()=>{COM.tab=b.dataset.ago;COM.chat=null;COM.fLoaded=false;closeSheet();go("community")});
     const a=s.querySelector("#n-all");if(a)a.onclick=()=>{dismissNotif(items.map(i=>i.k));closeSheet()};
     s.querySelectorAll("[data-prayer],[data-act]").forEach(b=>b.addEventListener("click",()=>{if(sheetEl===s){const pid=b.dataset.prayer;closeSheet(true);if(pid)prayerSheet(pid)}},{capture:true}));
   });
+  if(acts.some(a=>a.kind!=="friend"))actSeen();
 }
 function morningPopup(){
   const st=notifState();if(st.popup===today())return;const items=notifItems();if(!items.length)return;
@@ -2546,7 +2557,7 @@ function render(){
   v.innerHTML=VIEWS[route]?VIEWS[route]():SOON[route]?viewSoon(route):viewHome();
   const tab=TABS.includes(route)?route:SUB[route]||"home";
   document.querySelectorAll(".tab").forEach(t=>t.dataset.go===tab?t.setAttribute("aria-current","page"):t.removeAttribute("aria-current"));
-  $("#backBtn").hidden=TABS.includes(route);$(".tl").hidden=!TABS.includes(route);$("#msgBtn").hidden=!cirOK();updateBell();comDot();
+  $("#backBtn").hidden=TABS.includes(route);$(".tl").hidden=!TABS.includes(route);$("#msgBtn").hidden=!cirOK();updateBell();comDot();actLoad();
   if(route==="settings"){
     document.querySelectorAll("button[data-theme-pick]").forEach(b=>b.onclick=()=>{Store.put("settings",{...settings(),theme:b.dataset.themePick});applySkin();render();toast({dark:"Dark theme",light:"Light theme",auto:"Matching your device"}[b.dataset.themePick])});
     if($("#st-pw"))$("#st-pw").onclick=()=>openSheet("Change password",`<div class="field"><label for="cp1">New password</label><input id="cp1" type="password" autocomplete="new-password"></div><div class="field"><label for="cp2">Confirm new password</label><input id="cp2" type="password" autocomplete="new-password"></div><p class="small" id="cp-m" style="color:#ffb3ae;min-height:18px;margin-bottom:8px"></p><button class="btn primary block" id="cp-go">Save new password</button>`,()=>{$("#cp-go").onclick=async()=>{const a=$("#cp1").value;if(a.length<6){$("#cp-m").textContent="At least 6 characters.";return}if(a!==$("#cp2").value){$("#cp-m").textContent="The two passwords don't match.";return}try{await Store.account.changePassword(a);closeSheet();toast("Password changed")}catch(e){$("#cp-m").textContent=String(e.message||e)}}});
@@ -2600,10 +2611,10 @@ document.addEventListener("click",e=>{
 /* ===== Welcome tour ===== */
 const TOUR=[
  {i:"book",t:"Welcome to Truzt",d:"A quiet place to remember what God is doing, grow in His Word, and keep walking. This quick tour takes about a minute."},
- {i:"sun",t:"Start each day in the Word",d:"Home shows Scripture for today in the King James Version. Tap “Hide in my heart” to memorize it, or save it, reflect, and write a study note. The Word tab holds the whole Bible to read and search."},
+ {i:"sun",t:"Start each day in the Word",d:"Home shows Scripture for today in the King James Version. Tap “Hide in my heart” to memorize it, or save it, reflect, and write a study note. The Word tab holds the whole Bible: pick a text style with Aa, and mark chapters read to build your streak, shown under the date on Home."},
  {i:"flame",t:"Bring it all to God",d:"Add prayer requests and mark them answered. Start a small prayer circle with friends. Raise altars: moments you never want to forget about God's faithfulness."},
  {i:"archive",t:"Keep what you learn",d:"After Sunday or Wednesday service, tap Save Sermon on Home. The Archive keeps sermons, notes and files, and you can take a photo of paperwork with your camera."},
- {i:"people",t:"Pray with others",d:"In Community, share a prayer request (or post it anonymously), tap Lift up to pray for someone, add friends and send messages. Your messages are the speech bubble next to the bell."},
+ {i:"people",t:"Pray with others",d:"In Community, share a prayer request (or post it anonymously), tap Lift up to pray, and tap Encourage to leave a kind word. Add friends and send messages. The bell tells you when someone lifts up or encourages your request."},
  {i:"heart",t:"Make your profile",d:"In Community, tap My profile to add a photo, your church (a real church with an address) and your ministries. Public lets people from your church find you. Private shows only your name."},
  {i:"compass",t:"See how you are growing",d:"My Walk tracks your daily check-in and weekly rhythm. The Vision keeps your goals in front of you, Stewardship tracks giving, and Fellowship holds the people you are praying for."},
  {i:"gear",t:"Make it yours",d:"Settings has a dark or light look and an optional 4-digit app lock. Your private entries stay private to your account. Tap Send feedback in More anytime: it shapes what gets built next."}
