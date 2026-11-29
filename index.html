@@ -702,6 +702,9 @@ body{font-family:var(--sans);letter-spacing:0}
 .pgs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pg{position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#fff;aspect-ratio:3/4}
 .pg img{width:100%;height:100%;object-fit:cover;display:block}.pgn{position:absolute;left:6px;top:6px;background:rgba(0,0,0,.65);color:#fff;font:700 12px var(--sans);border-radius:99px;padding:2px 8px}
 .pgb{position:absolute;right:4px;bottom:4px;display:flex;gap:4px}.pgb .iconbtn{width:32px;height:32px;min-height:32px;background:rgba(0,0,0,.6);border-radius:99px}.pgb svg.i{width:16px;height:16px}
+
+.rvv{display:flex;gap:6px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:10px 8px 10px 14px;margin-bottom:8px;background:rgba(198,172,112,.06)}
+.rvt{flex:1;text-align:left;background:none;border:0;color:var(--ink);padding:0;cursor:pointer}.rvt b{display:block;color:var(--gold);font:600 13px var(--sans);margin-bottom:3px}.rvt .serif{font-size:16px;line-height:1.5}
 </style>
 </head>
 <body>
@@ -1005,7 +1008,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v6.4-pages",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v6.5-reflverse",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -1088,7 +1091,7 @@ function viewHome(){
 }
 function yesterdayBlock(){
   const y=yesterday(), r=Store.get("reflections",y);
-  const answers=r?REFLECT_Q.filter(([k])=>r[k]).map(([k,q])=>`<div class="quote"><div class="q">${esc(q)}</div><div class="a">${esc(r[k])}</div></div>`).join(""):"";
+  const answers=r?((r.verses||[]).map(ref=>`<div class="quote"><div class="q">${esc(ref)}</div><div class="a serif">“${esc(kjvRef(ref)||"")}”</div></div>`).join("")+REFLECT_Q.filter(([k])=>r[k]).map(([k,q])=>`<div class="quote"><div class="q">${esc(q)}</div><div class="a">${esc(r[k])}</div></div>`).join("")):"";
   const gathered=[];
   Store.all("prayers").forEach(p=>{if(p.answeredAt===y)gathered.push(`Answered: <b>${esc(p.title)}</b>`);(p.updates||[]).filter(u=>u.date===y).forEach(u=>gathered.push(`${esc(p.title)} — ${esc(u.text)}`))});
   Store.all("altars").filter(a=>a.date===y).forEach(a=>gathered.push(`Altar raised: <b>${esc(a.title)}</b>`));
@@ -1108,7 +1111,9 @@ function prayerRow(p){
 /* ================= Reflection sheet ================= */
 function reflectSheet(){
   const id=today(), r=Store.get("reflections",id)||{id};
-  openSheet("Today's reflection",`<p class="muted small" style="margin-bottom:14px">${fmt(id)} · Answer as many or as few as you like. It saves as you write.</p>`+
+  openSheet("Today's reflection",`<p class="muted small" style="margin-bottom:14px">${fmt(id)} · Answer as many or as few as you like. It saves as you write.</p>
+   <div class="label" style="margin-bottom:6px">Scripture</div><div id="rv-l"></div>
+   <div class="field" style="margin-top:8px"><div style="display:flex;gap:8px"><input type="text" id="rv-q" placeholder="Add a verse, e.g. Psalm 23:1-3" autocapitalize="words" enterkeyhint="done"><button class="btn" id="rv-a" type="button">Add</button></div><div id="rv-s" class="sfl" style="margin-top:8px"></div></div>`+
    REFLECT_Q.map(([k,q])=>`<div class="field"><label for="r-${k}">${q}</label><textarea id="r-${k}" class="serif" data-k="${k}">${esc(r[k]||"")}</textarea></div>`).join("")+
    `<button class="btn primary block" data-close>${ic("check")}Done</button>`,s=>{
     let t,dirty=false;const save=()=>{clearTimeout(t);if(!dirty)return;dirty=false;
@@ -1116,6 +1121,20 @@ function reflectSheet(){
       s.querySelectorAll("textarea").forEach(x=>next[x.dataset.k]=x.value.trim());Store.put("reflections",next)};
     s._flush=save;
     s.querySelectorAll("textarea").forEach(el=>el.addEventListener("input",()=>{dirty=true;clearTimeout(t);t=setTimeout(save,800)}));
+    const vl=s.querySelector("#rv-l"),vq=s.querySelector("#rv-q"),vs=s.querySelector("#rv-s");
+    const cur=()=>(Store.get("reflections",id)||{id}).verses||[];
+    const setV=a=>{save();const c=Store.get("reflections",id)||{id,createdAt:new Date().toISOString()};Store.put("reflections",{...c,verses:a});drawV()};
+    const drawV=()=>{const a=cur();
+      vl.innerHTML=a.length?a.map((ref,i)=>`<div class="rvv"><button class="rvt" data-open-ref="${esc(ref)}"><b>${esc(ref)}</b><span class="serif">${esc(kjvRef(ref)||"")}</span></button><button class="iconbtn" data-rvx="${i}" aria-label="Remove ${esc(ref)}">${ic("x")}</button></div>`).join(""):`<p class="small muted" style="margin:0">Add the verse God used to speak to you today.</p>`;
+      vl.querySelectorAll("[data-rvx]").forEach(b=>b.onclick=()=>{const x=cur().slice();x.splice(+b.dataset.rvx,1);setV(x)});
+      const sug=[todaysVerse().ref];const rs=readerState();if(rs&&rs.v)sug.push(`${rs.book} ${rs.ch}:${rs.v}`);
+      vs.innerHTML=[...new Set(sug)].filter(r=>!a.includes(r)).map(r=>`<button class="schip" data-rvs="${esc(r)}" type="button">+ ${esc(r)}</button>`).join("");
+      vs.querySelectorAll("[data-rvs]").forEach(b=>b.onclick=()=>setV([...cur(),b.dataset.rvs]))};
+    const addV=()=>{const p=parseRef(vq.value);if(!p||!p.hasCh){toast("Try a reference like John 3:16 or Psalm 23:1-3.");return}
+      const ref=`${p.book} ${p.ch}${p.v?":"+p.v:""}${p.v&&p.v2?"-"+p.v2:""}`;if(!p.v){toast("Add a verse number, like "+ref+":1.");return}
+      if(cur().includes(ref)){toast("Already added");return}vq.value="";setV([...cur(),ref])};
+    s.querySelector("#rv-a").onclick=addV;vq.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();addV()}});
+    drawV();if(KJV.state!=="ready")loadKJV().then(()=>{if(sheetEl===s)drawV()});
   });
 }
 
@@ -1915,6 +1934,7 @@ function verseActions(book,ch,v){
    <div class="list">
     <button class="row" data-va="save">${ic("mark")}<div class="main"><div class="t">${sv?"Saved — tap to remove":"Save verse"}</div></div></button>
     <button class="row" data-va="note">${ic("pen")}<div class="main"><div class="t">Write a study note</div></div></button>
+    <button class="row" data-va="refl">${ic("sun")}<div class="main"><div class="t">${((Store.get("reflections",today())||{}).verses||[]).includes(ref)?"In today's reflection":"Add to today's reflection"}</div></div></button>
     <button class="row" data-va="heart">${ic("heart")}<div class="main"><div class="t">${inHeart?"In Hidden in My Heart":"Hide in my heart"}</div></div></button>
     <button class="row" data-va="altar">${ic("altar")}<div class="main"><div class="t">Raise an altar with this verse</div></div></button>
     <button class="row" data-va="copy">${ic("book")}<div class="main"><div class="t">Copy verse</div></div></button>
@@ -1925,6 +1945,7 @@ function verseActions(book,ch,v){
     s.querySelectorAll("[data-va]").forEach(b=>b.onclick=async()=>{switch(b.dataset.va){
       case"save":if(sv){Store.del("saved",ref);toast("Removed from saved")}else{Store.put("saved",{id:ref,ref,text:txt,savedAt:today()});toast("Verse saved")}closeSheet();break;
       case"note":noteSheet(null,{refs:[ref]});break;
+      case"refl":{const c=Store.get("reflections",today())||{id:today(),createdAt:new Date().toISOString()},a=c.verses||[];if(!a.includes(ref))Store.put("reflections",{...c,verses:[...a,ref]});closeSheet(true);reflectSheet();break}
       case"heart":if(inHeart){verseSheet(inHeart.id);break}{const o=Store.put("verses",{id:uid(),ref,text:txt,status:"New",addedAt:today(),source:"bible"});if(!currentVerse()||currentVerse().id===o.id)Store.put("settings",{...settings(),currentVerse:o.id});toast("Added to Hidden in My Heart");closeSheet()}break;
       case"altar":altarSheet(null,{scripture:ref,category:"Important Scripture"});break;
       case"copy":try{await navigator.clipboard.writeText(`“${txt}” — ${ref} (KJV)`);toast("Copied")}catch(e){toast("Copying isn't allowed here")}break}});
