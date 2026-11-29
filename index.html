@@ -865,24 +865,35 @@ async function supabaseAdapter(cfg){
 }
 const uemail=n=>n.toLowerCase()+"@truzt.app";
 function signInSheet(sb){
-  let mode="in";
+  let mode="in",how="q",qs=null;
   const o=document.createElement("div");o.id="auth";document.body.append(o);
   const draw=()=>{
     o.innerHTML=`<div class="authcard"><img class="authlogo" src="images/logo.jpg" alt="Truzt"><h2>${mode==="in"?"Welcome back":mode==="reset"?"Reset your password":"Create your login"}</h2>
-    <p class="muted" style="margin-bottom:14px">${mode==="in"?"Sign in to your walk.":mode==="reset"?"Enter your username, the recovery code you saved, and a new password.":"Pick a username and password. No email needed."}</p>
+    <p class="muted" style="margin-bottom:14px">${mode==="in"?"Sign in to your walk.":mode==="reset"?(how==="q"?"Answer your security questions, then choose a new password.":"Enter the recovery code you saved, then choose a new password."):"Pick a username and password. No email needed."}</p>
+    ${mode==="reset"?`<div class="segs" style="margin-bottom:12px"><button class="seg ${how==="q"?"on":""}" id="au-hq" type="button">Security questions</button><button class="seg ${how==="c"?"on":""}" id="au-hc" type="button">Recovery code</button></div>`:""}
     <div class="field"><label for="au-u">Username</label><input id="au-u" autocapitalize="off" autocomplete="username" autocorrect="off" spellcheck="false" placeholder="letters, numbers, . _ -"></div>
     ${mode==="up"?`<div class="field"><label for="au-n">Your first name</label><input id="au-n" autocomplete="given-name" placeholder="Shown in your Home greeting"></div>`:""}
-    ${mode==="reset"?`<div class="field"><label for="au-c">Recovery code</label><input id="au-c" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX"></div>`:""}
+    ${mode==="reset"&&how==="c"?`<div class="field"><label for="au-c">Recovery code</label><input id="au-c" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX"></div>`:""}
+    ${mode==="reset"&&how==="q"?(qs?qs.map((q,i)=>`<div class="field"><label for="au-a${i}">${esc(q)}</label><input id="au-a${i}" autocomplete="off" autocorrect="off" spellcheck="false"></div>`).join(""):`<button class="btn block" id="au-lq" type="button" style="margin-bottom:12px">Show my questions</button>`):""}
     <div class="field"><label for="au-p">${mode==="reset"?"New password":"Password"}</label><input id="au-p" type="password" autocomplete="${mode==="in"?"current-password":"new-password"}" placeholder="${mode!=="in"?"At least 6 characters":""}"></div>
     ${mode!=="in"?`<div class="field"><label for="au-p2">Confirm password</label><input id="au-p2" type="password" autocomplete="new-password"></div>`:""}
-    <button class="btn primary block" id="au-go">${mode==="in"?"Sign in":mode==="reset"?"Reset password":"Create account"}</button>
+    ${mode==="reset"&&how==="q"&&!qs?"":`<button class="btn primary block" id="au-go">${mode==="in"?"Sign in":mode==="reset"?"Reset password":"Create account"}</button>`}
     <p class="small" id="au-msg" role="alert" style="margin:10px 0;color:#ffb3ae;min-height:18px"></p>
     <button class="linkbtn" id="au-sw">${mode==="in"?"New here? Create an account":"Already have an account? Sign in"}</button>
     ${mode==="in"?`<button class="linkbtn" id="au-fg" style="margin-top:6px">Forgot password?</button>`:""}
     ${mode==="up"?`<p class="small muted" style="margin-top:12px">After you sign in, you'll get a recovery code. Save it: it's how you get back in if you forget your password.</p>`:""}</div>`;
     if($("#au-fg"))$("#au-fg").onclick=()=>{mode="reset";draw()};
+    const keepU=()=>{const x=$("#au-u");return x?x.value:""};
+    if($("#au-hq"))$("#au-hq").onclick=()=>{const u=keepU();how="q";draw();$("#au-u").value=u};
+    if($("#au-hc"))$("#au-hc").onclick=()=>{const u=keepU();how="c";draw();$("#au-u").value=u};
+    if($("#au-lq"))$("#au-lq").onclick=async()=>{const u=keepU().trim().toLowerCase();if(!u)return msg("Enter your username first.");
+      const b=$("#au-lq");b.disabled=true;b.textContent="One moment…";
+      try{const {data,error}=await sb.rpc("get_security_questions",{p_username:u});if(error)throw error;
+        if(!data||!data.length){b.disabled=false;b.textContent="Show my questions";return msg("No security questions are set up for that username. Try a recovery code, or ask the app owner for help.")}
+        qs=data;draw();$("#au-u").value=u;msg("")}catch(e){b.disabled=false;b.textContent="Show my questions";msg("Couldn't load your questions. Check your connection.")}};
     const msg=t=>{$("#au-msg").textContent=t};
-    $("#au-sw").onclick=()=>{mode=mode==="in"?"up":"in";draw()};
+    $("#au-sw").onclick=()=>{mode=mode==="in"?"up":"in";qs=null;draw()};
+    if(mode==="reset"&&qs&&$("#au-u"))$("#au-u").addEventListener("change",()=>{qs=null;const u=$("#au-u").value;draw();$("#au-u").value=u});
     const go=async()=>{
       const u=$("#au-u").value.trim().toLowerCase(),pw=$("#au-p").value;
       if(!/^[a-z0-9._-]{3,24}$/.test(u))return msg("Username: 3–24 letters, numbers, dots, dashes or underscores.");
@@ -891,9 +902,11 @@ function signInSheet(sb){
       const b=$("#au-go");b.disabled=true;b.textContent="One moment…";msg("");
       try{
         if(mode==="reset"){
-          const {data,error}=await sb.rpc("reset_password",{p_username:u,p_code:$("#au-c").value,p_new:pw});
-          if(error)throw error;
-          if(!data){b.disabled=false;b.textContent="Reset password";return msg("That didn't work. Check the username and code. After 5 wrong tries it locks for an hour.")}
+          let good=false;
+          if(how==="q"){const {data,error}=await sb.rpc("reset_password_q",{p_username:u,p_as:qs.map((_,i)=>$("#au-a"+i).value),p_new:pw});if(error)throw error;
+            if(data==="locked"){b.disabled=false;b.textContent="Reset password";return msg("Too many wrong answers. Try again in an hour.")}good=data==="ok"}
+          else{const {data,error}=await sb.rpc("reset_password",{p_username:u,p_code:$("#au-c").value,p_new:pw});if(error)throw error;good=!!data}
+          if(!good){b.disabled=false;b.textContent="Reset password";return msg(how==="q"?"At least one answer didn't match. Spelling counts, but capitals and spaces don't. After 5 wrong tries it locks for an hour.":"That didn't work. Check the username and code. After 5 wrong tries it locks for an hour.")}
           const r=await sb.auth.signInWithPassword({email:uemail(u),password:pw});if(r.error)throw r.error;
           try{localStorage.removeItem("truzt-rec-snooze")}catch(e){}location.reload();return}
         if(mode==="up"){
@@ -910,7 +923,7 @@ function signInSheet(sb){
         b.disabled=false;b.textContent=mode==="in"?"Sign in":mode==="reset"?"Reset password":"Create account";
       }
     };
-    $("#au-go").onclick=go;o.querySelectorAll("input").forEach(i=>i.addEventListener("keydown",e=>{if(e.key==="Enter")go()}));
+    if($("#au-go"))$("#au-go").onclick=go;o.querySelectorAll("input").forEach(i=>i.addEventListener("keydown",e=>{if(e.key==="Enter")go()}));
   };
   draw();
 }
@@ -958,7 +971,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v5.9-homemiss",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v6.0-secq",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -2399,14 +2412,33 @@ function recoverySheet(intro){
       s.querySelector("#rc-out").innerHTML=`<div class="howtip" style="text-align:center"><div class="small muted">Your recovery code</div><div style="font:600 26px/1.3 var(--sans);letter-spacing:.08em;color:var(--gold);margin:6px 0">${code}</div><div class="small">Shown only once. Save it now.</div></div><button class="btn gold block" id="rc-copy" style="margin:8px 0">Copy code</button>`;
       s.querySelector("#rc-copy").onclick=async()=>{try{await navigator.clipboard.writeText(code);toast("Copied")}catch(e){toast("Copying isn't allowed here. Write it down.")}};
       b.textContent="I saved it";b.disabled=false;b.onclick=()=>{recHas=true;closeSheet();toast("Recovery code saved")};s.querySelector("#rc-later").remove()}})}
+const SEC_Q=["What was the name of your first pet?","What street did you grow up on?","What city were you born in?","What was your childhood best friend's first name?","What was the name of your first school?","What is your mother's middle name?","What was the make of your first car?","What was your favorite teacher's last name?","In what city did your parents meet?","What church did you first attend as a child?","What was your first job?","Who led you to Christ, or who baptized you?"];
+function secQSheet(){
+  openSheet("Security questions",`<p class="small muted" style="margin:0 0 12px;line-height:1.5">If you forget your password, answering these lets you choose a new one. Pick answers only you would know that won't change. Capitals and spaces don't matter, but spelling does.</p>
+   ${[0,1,2].map(i=>`<div class="field"><label for="sq-q${i}">Question ${i+1}</label><select id="sq-q${i}">${SEC_Q.map((q,k)=>`<option ${k===i*4?"selected":""}>${esc(q)}</option>`).join("")}</select><input type="text" id="sq-a${i}" style="margin-top:8px" placeholder="Your answer" autocomplete="off" autocorrect="off" spellcheck="false"></div>`).join("")}
+   <button class="btn primary block" id="sq-s">${ic("check")}Save questions</button>`,s=>{
+    s.querySelector("#sq-s").onclick=async()=>{const q=[0,1,2].map(i=>s.querySelector("#sq-q"+i).value),a=[0,1,2].map(i=>s.querySelector("#sq-a"+i).value.trim());
+      if(new Set(q).size<3)return toast("Pick three different questions.");
+      if(a.some(x=>x.replace(/[^A-Za-z0-9]/g,"").length<2))return toast("Answer all three questions.");
+      const b=s.querySelector("#sq-s");b.disabled=true;
+      try{const {error}=await Store.sb.rpc("set_security_questions",{p_qs:q,p_as:a});if(error)throw error;recHas=true;recQ=true;closeSheet();toast("Security questions saved")}
+      catch(e){b.disabled=false;toast("Couldn't save. Check your connection.")}}})}
+let recQ=null;
+function recoveryHub(){
+  openSheet("Protect your account",`<p class="muted" style="line-height:1.55;margin:0 0 14px">Truzt doesn't use email, so set up a way back in before you need it. If you forget your password, you can reset it yourself.</p>
+   <button class="row" id="rh-q"><div class="main"><div class="t">Security questions</div><div class="s">Answer three questions only you know. Easiest to remember.</div></div>${ic("chev")}</button>
+   <button class="row" id="rh-c" style="margin-top:8px"><div class="main"><div class="t">Recovery code</div><div class="s">A one-time code to save in your notes or password manager.</div></div>${ic("chev")}</button>
+   <button class="btn block" id="rh-l" style="margin-top:14px">Later</button>`,s=>{
+    s.querySelector("#rh-q").onclick=secQSheet;s.querySelector("#rh-c").onclick=()=>recoverySheet(false);
+    s.querySelector("#rh-l").onclick=()=>{try{localStorage.setItem("truzt-rec-snooze",String(Date.now()))}catch(e){}closeSheet()}})}
 let recHas=null;
 async function recCheck(n){
   if(!(Store.mode==="supabase"&&Store.sb))return;
-  try{if(recHas===null){const {data,error}=await Store.sb.rpc("has_recovery");if(error)return;recHas=!!data}
+  try{if(recHas===null){const [a,b]=await Promise.all([Store.sb.rpc("has_recovery"),Store.sb.rpc("has_security_questions")]);if(a.error)return;recQ=!!(b&&b.data);recHas=!!a.data||recQ}
     const sn=+(localStorage.getItem("truzt-rec-snooze")||0);
     if(recHas||Date.now()-sn<2*864e5)return;
     if(sheetEl){if((n||0)<12)setTimeout(()=>recCheck((n||0)+1),6000);return}
-    recoverySheet(true)}catch(e){}}
+    recoveryHub()}catch(e){}}
 function deleteAccountSheet(){
   openSheet("Delete my account",`<p style="line-height:1.55;margin:0 0 10px">This permanently deletes your login and everything in Truzt: your notes, prayers, studies, posts, messages and profile. It can't be undone.</p><p class="small muted" style="margin:0 0 12px">Tip: tap “Download backup file” in Settings first if you want a copy.</p>
    <div class="field"><label for="da-t">Type DELETE to confirm</label><input id="da-t" autocapitalize="characters" autocomplete="off"></div><button class="btn danger block" id="da-go" disabled>Delete everything</button>`,s=>{
@@ -2417,7 +2449,7 @@ function deleteAccountSheet(){
       catch(e){g.disabled=false;g.textContent="Delete everything";toast("Couldn't delete. Check your connection and try again.")}}})}
 function accountBlock(){
   if(Store.mode==="supabase"&&Store.account)return `<p class="muted" style="margin-bottom:12px">Signed in as <b style="color:var(--ink)">${esc(Store.account.username)}</b>. Your entries are private to your account.</p><div class="two"><button class="btn" id="st-pw">Change password</button><button class="btn" id="st-out">Sign out</button></div>
-   <div class="label" style="margin:16px 0 6px">Account recovery</div><p class="small muted" style="margin:0 0 8px;line-height:1.5">${recHas===false?"You haven't saved a recovery code yet. Without one, a forgotten password can't be reset.":recHas?"A recovery code is saved for this account. You can replace it any time.":"A recovery code lets you reset a forgotten password."}</p><button class="btn gold block" id="st-rec">${recHas?"Replace my recovery code":"Create a recovery code"}</button>
+   <div class="label" style="margin:16px 0 6px">Account recovery</div><p class="small muted" style="margin:0 0 8px;line-height:1.5">${recHas===false?"Nothing set up yet. Without one of these, a forgotten password can't be reset.":"Either of these lets you reset a forgotten password yourself."}</p><div class="two"><button class="btn gold" id="st-sq">${recQ?"Change questions":"Security questions"}</button><button class="btn" id="st-rec">Recovery code</button></div>
    <button class="btn danger block" id="st-del" style="margin-top:14px">Delete my account</button>`;
   if(Store.mode==="claude")return `<p class="muted">Signed in with your Claude account. Your entries are private: anyone else who opens this page gets their own empty Truzt, and can't see yours.</p><p class="small muted" style="margin-top:10px">To give a friend their own login here, share this artifact with them with edit access (they need a Claude account). For separate logins by email, use the free GitHub + Supabase version (see the README).</p>`;
   return `<p class="muted">Not signed in. Entries are saved on this device only.</p>`;
@@ -3041,6 +3073,7 @@ function render(){
     document.querySelectorAll("button[data-theme-pick]").forEach(b=>b.onclick=()=>{Store.put("settings",{...settings(),theme:b.dataset.themePick});applySkin();render();toast({dark:"Dark theme",light:"Light theme",auto:"Matching your device"}[b.dataset.themePick])});
     if($("#st-pw"))$("#st-pw").onclick=()=>openSheet("Change password",`<div class="field"><label for="cp1">New password</label><input id="cp1" type="password" autocomplete="new-password"></div><div class="field"><label for="cp2">Confirm new password</label><input id="cp2" type="password" autocomplete="new-password"></div><p class="small" id="cp-m" style="color:#ffb3ae;min-height:18px;margin-bottom:8px"></p><button class="btn primary block" id="cp-go">Save new password</button>`,()=>{$("#cp-go").onclick=async()=>{const a=$("#cp1").value;if(a.length<6){$("#cp-m").textContent="At least 6 characters.";return}if(a!==$("#cp2").value){$("#cp-m").textContent="The two passwords don't match.";return}try{await Store.account.changePassword(a);closeSheet();toast("Password changed")}catch(e){$("#cp-m").textContent=String(e.message||e)}}});
     if($("#st-rec"))$("#st-rec").onclick=()=>recoverySheet(false);
+    if($("#st-sq"))$("#st-sq").onclick=secQSheet;
     if($("#st-del"))$("#st-del").onclick=deleteAccountSheet;
     if($("#st-out"))$("#st-out").onclick=async()=>{if(await confirmBox("Sign out of Truzt on this device?","Sign out"))Store.account.signOut()};
     $("#st-save").onclick=()=>{Store.put("settings",{...settings(),name:$("#st-n").value.trim()});toast("Saved")};
@@ -3092,13 +3125,14 @@ document.addEventListener("click",e=>{
 /* ===== Welcome tour ===== */
 const TOUR=[
  {i:"book",t:"Welcome to Truzt",d:"A quiet place to remember what God is doing, grow in His Word, and keep walking. This quick tour takes about a minute."},
- {i:"sun",t:"Start each day in the Word",d:"Home shows Scripture for today in the King James Version. Tap “Hide in my heart” to memorize it, or save it, reflect, and write a study note. The Word tab holds the whole Bible: pick a text style with Aa, and turn on Strong's to tap any word and see the original Greek or Hebrew, and mark chapters read to build your streak, shown in the flame at the top right. The person icon next to it opens Settings."},
+ {i:"sun",t:"Start each day in the Word",d:"Home shows Scripture for today in the King James Version. Tap “Hide in my heart” to memorize it, or save it, reflect, and write a study note. The Word tab holds the whole Bible: pick a text style with Aa, and mark chapters read to build your streak, shown in the flame at the top right. The person icon next to it opens Settings."},
+ {i:"pen",t:"Dig into the original words",d:"In the reader, turn on Strong's and tap any underlined word to see the Hebrew or Greek behind it. Start a word study to follow that word through the whole Bible: how often it appears, its first and last mention, and questions to help you understand it. New to studying? Study, then How to study explains exegesis, hermeneutics and a Creation to Christ study in plain words."},
  {i:"flame",t:"Bring it all to God",d:"Add prayer requests and mark them answered. Start a small prayer circle with friends. Raise altars: moments you never want to forget about God's faithfulness."},
+ {i:"compass",t:"Stand with missionaries",d:"In More, open Missionaries to keep the people you support in one place: their photo, giving link, website and contact. Paste their prayer letter and each request is added to your prayer list. Home shows a different missionary each day to pray for."},
  {i:"archive",t:"Keep what you learn",d:"After Sunday or Wednesday service, tap Save Sermon on Home. The Archive keeps sermons, notes and files, and you can take a photo of paperwork with your camera."},
- {i:"people",t:"Pray with others",d:"In Community, share a prayer request (or post it anonymously), tap Lift up to pray, and tap Encourage to leave a kind word. Add friends and send messages. The bell tells you when someone lifts up or encourages your request."},
- {i:"heart",t:"Make your profile",d:"In Community, tap My profile to add a photo, your church (a real church with an address) and your ministries. Public lets people from your church find you. Private shows only your name."},
- {i:"compass",t:"See how you are growing",d:"My Walk tracks your daily check-in and weekly rhythm. The Vision keeps your goals in front of you, Stewardship tracks giving, and Fellowship holds the people you are praying for."},
- {i:"gear",t:"Make it yours",d:"Settings has a dark or light look and an optional 4-digit app lock. Your private entries stay private to your account. Tap Send feedback in More anytime: it shapes what gets built next."}
+ {i:"people",t:"Pray with others",d:"In Community, share a prayer request (or post it anonymously), tap Lift up to pray, and tap Encourage to leave a kind word. Add friends and send messages. Tap My profile to add a photo and your church. The bell tells you when someone lifts up or encourages your request."},
+ {i:"heart",t:"See how you are growing",d:"My Walk tracks your daily check-in and weekly rhythm. The Vision keeps your goals in front of you, Stewardship tracks giving, and Fellowship holds the people you are praying for."},
+ {i:"gear",t:"Protect your account",d:"Truzt doesn't use email, so in Settings set up security questions or a recovery code. If you ever forget your password, tap “Forgot password?” to reset it yourself. Settings also has a dark or light look, an optional app lock, and Send feedback lives in More."}
 ];
 function tourSheet(n){
   n=n||0;const st=TOUR[n],last=n===TOUR.length-1;
