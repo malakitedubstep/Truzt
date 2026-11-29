@@ -1018,7 +1018,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v6.9-exam",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v7.0-tour",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -3448,14 +3448,15 @@ document.addEventListener("click",e=>{
 /* ===== Welcome tour ===== */
 const TOUR=[
  {i:"book",t:"Welcome to Truzt",d:"A quiet place to remember what God is doing, grow in His Word, and keep walking. This quick tour takes about a minute."},
- {i:"sun",t:"Start each day in the Word",d:"Home shows Scripture for today in the King James Version. Tap “Hide in my heart” to memorize it, or save it, reflect, and write a study note. The Word tab holds the whole Bible: pick a text style with Aa, and mark chapters read to build your streak, shown in the flame at the top right. The person icon next to it opens Settings."},
- {i:"pen",t:"Dig into the original words",d:"In the reader, turn on Strong's and tap any underlined word to see the Hebrew or Greek behind it. Start a word study to follow that word through the whole Bible: how often it appears, its first and last mention, and questions to help you understand it. New to studying? Study, then How to study explains exegesis, hermeneutics and a Creation to Christ study in plain words."},
+ {i:"sun",t:"Start each day in the Word",d:"Home shows Scripture for today in the King James Version. Tap “Hide in my heart” to memorize it, or save it and reflect. In Today's reflection you can add the verses God used to speak to you. The flame at the top right is your streak of days in the Word, and the person icon opens Settings."},
+ {i:"book",t:"Read and mark the Bible",d:"The Word tab holds the whole Bible. Pick a text style with Aa. Tap a verse to save it, write a note, memorize it, or add it to your reflection. Choose “Verses 35 to…” to use several verses at once, like Mark 5:35-36. Mark chapters read to build your streak."},
+ {i:"pen",t:"Dig into the original words",d:"Turn on Strong's and tap any underlined word to see the Hebrew or Greek. Start a word study to count every form of a word, find its key chapters, and see its first and last mention. New to studying? Study, then How to study explains exegesis, hermeneutics and a Creation to Christ study in plain words."},
+ {i:"mtn",t:"Walk honestly",d:"My Walk has a daily check-in and your recovery plan. Start with Examine my heart: a Scripture-guided look at what God has entrusted to you and what you've held back. You'll write your own reason for surrender, and it comes back to you on hard days."},
  {i:"flame",t:"Bring it all to God",d:"Add prayer requests and mark them answered. Start a small prayer circle with friends. Raise altars: moments you never want to forget about God's faithfulness."},
- {i:"compass",t:"Stand with missionaries",d:"In More, open Missionaries to keep the people you support in one place: their photo, giving link, website and contact. Paste their prayer letter and each request is added to your prayer list. Home shows a different missionary each day to pray for."},
- {i:"archive",t:"Keep what you learn",d:"After Sunday or Wednesday service, tap Save Sermon on Home. The Archive keeps sermons, notes and files, and you can take a photo of paperwork with your camera."},
- {i:"people",t:"Pray with others",d:"In Community, share a prayer request (or post it anonymously), tap Lift up to pray, and tap Encourage to leave a kind word. Add friends and send messages. Tap My profile to add a photo and your church. The bell tells you when someone lifts up or encourages your request."},
- {i:"heart",t:"See how you are growing",d:"My Walk tracks your daily check-in and weekly rhythm. The Vision keeps your goals in front of you, Stewardship tracks giving, and Fellowship holds the people you are praying for."},
- {i:"gear",t:"Make it yours",d:"Settings has a dark or light look and an optional app lock. You can also add security questions there, so a forgotten password is easy to reset. If you're ever stuck, the sign-in screen lets you ask the app owner for help. Send feedback anytime from More."}
+ {i:"archive",t:"Keep what you learn",d:"After service, tap Save Sermon on Home and photograph each page of your notes. They're saved as one PDF. The Archive sorts everything by book of the Bible, and you can search by verse."},
+ {i:"compass",t:"Stand with missionaries",d:"In More, open Missions. Keep the missionaries you support with their giving link and contact, and paste their prayer letters into your list. Plan for a mission trip with a savings plan and progress bar, and ask your church family to pray. Home shows a missionary to pray for each day."},
+ {i:"people",t:"Pray with others",d:"In Community, share a prayer request (or post it anonymously), tap Lift up to pray, and tap Encourage to leave a kind word. Add friends, send messages, and tap My profile to add a photo and your church."},
+ {i:"gear",t:"Make it yours",d:"Settings has a dark or light look, an optional app lock, and your storage. You can also add security questions there, so a forgotten password is easy to reset. If you're ever stuck, the sign-in screen lets you ask for help. Send feedback anytime from More: it shapes what gets built next."}
 ];
 function tourSheet(n){
   n=n||0;const st=TOUR[n],last=n===TOUR.length-1;
