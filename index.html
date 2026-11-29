@@ -622,6 +622,10 @@ html{background:#080a0d}
 .reader.rf-book .vs{line-height:1.7}.reader.rf-modern .vs{line-height:1.65}.reader.rf-clean .vs{line-height:1.7}
 .rfs{font-size:19px;line-height:1.5;margin-top:6px;color:var(--ink)}
 .rfopt.on{border-color:var(--line2)}
+.encpost{padding:12px 14px;border-left:2px solid var(--gold2);background:var(--inbg);border-radius:0 var(--rc) var(--rc) 0}
+.cmt{padding:12px 0;border-top:1px solid var(--line)}.cmt:first-child{border-top:0;padding-top:0}
+.cmthead{display:flex;align-items:center;gap:10px}.cmtact{display:flex;gap:16px}
+.btn.enc{min-height:40px;padding:0 14px;font-size:14px}.btn.enc svg{width:16px;height:16px}
 </style>
 </head>
 <body>
@@ -884,7 +888,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v4.8-fonts",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v4.9-encourage",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -2293,13 +2297,15 @@ async function comInit(){
 async function comFeed(reset){
   const last=COM.feed[COM.feed.length-1];
   const {data,error}=await Store.sb.rpc("community_feed",{p_before:reset||!last?null:last.created_at,p_limit:20});
-  if(error)throw error;const d=data||[];COM.feed=reset?d:COM.feed.concat(d);COM.feedDone=d.length<20}
+  if(error)throw error;const d=data||[];COM.feed=reset?d:COM.feed.concat(d);COM.feedDone=d.length<20;
+  try{COM.cc=reset?{}:(COM.cc||{});const ids=d.map(x=>x.id);if(ids.length){const r=await Store.sb.rpc("comment_counts",{p_ids:ids});(r.data||[]).forEach(x=>COM.cc[x.post_id]=Number(x.n))}}catch(e){}}
 async function comFriends(){
   const {data,error}=await Store.sb.rpc("my_friends");if(error){COM.err="Couldn't load friends.";return}COM.friends=data||[];COM.fLoaded=true;
   COM.unread=COM.friends.reduce((a,f)=>a+Number(f.unread||0),0);comDot()}
 async function comUnread(){if(!cirOK()||!COM.me)return;try{const {count}=await Store.sb.from("messages").select("id",{count:"exact",head:true}).eq("recipient",COM.uid).is("read_at",null);COM.unread=count||0;comDot()}catch(e){}}
 function comDot(){const t=document.querySelector('.tab[data-go=community]');if(t)t.classList.toggle("hasdot",COM.unread>0);const b=$("#msgBadge");if(b){b.hidden=!COM.unread;b.textContent=COM.unread>9?"9+":COM.unread}}
 setInterval(()=>{if(!document.hidden)comUnread()},60000);
+const encLabel=id=>{const n=(COM.cc&&COM.cc[id])||0;return n?`Encourage · ${n}`:"Encourage"};
 function comCard(p){const name=p.anon?"Anonymous":(p.author_name||p.author_username||"Someone"),n=Number(p.prayed_count||0);
   return `<article class="panel post"><header class="phead">${p.anon?`<span class="av anon">?</span>`:avh(name,p.author_thumb)}
     <div class="grow">${p.anon||!p.author_id?`<b class="pname">${esc(p.mine?"You (anonymous)":name)}</b>`:`<button class="pname linkish" data-x="comPerson" data-id="${esc(p.author_id)}">${esc(p.mine?"You":name)}</button>`}
@@ -2307,7 +2313,7 @@ function comCard(p){const name=p.anon?"Anonymous":(p.author_name||p.author_usern
     <button class="iconbtn" data-x="comMenu" data-id="${esc(p.id)}" aria-label="More options">${dots3}</button></header>
     <p class="pbody">${esc(p.body)}</p>${p.answered?`<div class="chip gold" style="margin-bottom:12px">Answered</div>`:""}
     <div class="pfoot"><button class="btn pray ${p.prayed_by_me?"on":""}" data-x="comPray" data-id="${esc(p.id)}" aria-pressed="${!!p.prayed_by_me}"><span aria-hidden="true">🙏</span>${p.prayed_by_me?"Lifted up":"Lift up"}</button>
-    <span class="small muted pcount">${n?`${n} lifted up`:"Be the first to lift this up"}</span>${p.mine?"":`<button class="btn addlist" data-x="comAdd" data-id="${esc(p.id)}">${ic("plus")}Add to my list</button>`}</div></article>`}
+    <span class="small muted pcount">${n?`${n} lifted up`:"Be the first to lift this up"}</span><button class="btn enc" data-x="comEnc" data-id="${esc(p.id)}">${ic("chat")}${encLabel(p.id)}</button>${p.mine?"":`<button class="btn addlist" data-x="comAdd" data-id="${esc(p.id)}">${ic("plus")}Add to my list</button>`}</div></article>`}
 function viewCommunity(){
   const hd=band("mountains","Community","“Therefore encourage one another and build one another up.”","","1 Thessalonians 5:11");
   if(!cirOK())return hd+`<section class="panel"><div class="ph"><span class="ic">${ic("people")}</span><div class="grow"><h3>Pray with others</h3></div></div><p class="muted">Share prayer requests, pray for others, make friends and send messages. Community needs a Truzt account, so sign in to join.</p></section>`;
@@ -2450,6 +2456,24 @@ function comNudge(){if(COM.nudged||!COM.me||COM.chat||!comIncomplete())return;if
   setTimeout(()=>{if(route!=="community"||document.querySelector(".sheet")||!comIncomplete())return;
     openSheet("Finish your profile",`<div class="profhead">${avh(COM.me.display_name,null,"big")}</div><p style="text-align:center;margin:12px 0 4px">Add a photo, the church you attend and a few words about you, so friends from your church can find you.</p><p class="small muted" style="text-align:center;margin:0 0 16px">You choose whether your profile is public or private.</p><button class="btn primary block" id="nd-go">Set up my profile</button><button class="btn block" id="nd-x" style="margin-top:10px">Not now</button>`,()=>{$("#nd-go").onclick=()=>{closeSheet();setTimeout(X.comProfile,60)};$("#nd-x").onclick=closeSheet})},500)}
 AFTER.push(()=>{if(route==="community")comNudge()});
+
+X.comEnc=b=>{const id=b.dataset.id,p=COM.feed.find(x=>x.id===id);if(!p)return;const pname=p.anon?"Anonymous":(p.author_name||p.author_username||"Someone");
+  openSheet("Encouragement",`<div class="encpost"><div class="small muted">${esc(p.mine?"Your request":pname)}</div><p class="pbody" style="margin:4px 0 0">${esc(p.body.length>220?p.body.slice(0,217)+"…":p.body)}</p></div>
+   <div id="enc-list" style="margin:14px 0"><div class="small muted">Loading…</div></div>
+   <form id="enc-form" class="composer2"><input type="text" id="enc-in" maxlength="500" placeholder="Write a word of encouragement" autocomplete="off"><button class="btn primary" type="submit">Send</button></form>
+   <p class="small muted" style="margin:8px 0 0">Be kind. Please don't give medical or legal advice. In an emergency call 911.</p>`,s=>{
+    const sync=n=>{COM.cc=COM.cc||{};COM.cc[id]=n;const bt=document.querySelector(`[data-x=comEnc][data-id="${CSS.escape(id)}"]`);if(bt)bt.innerHTML=ic("chat")+encLabel(id)};
+    const load=async()=>{const {data,error}=await Store.sb.rpc("post_comments",{p_post:id});const box=$("#enc-list");if(!box)return;
+      if(error){box.innerHTML=`<div class="small muted">Couldn't load. Try again.</div>`;return}
+      const list=data||[];sync(list.length);
+      box.innerHTML=list.length?list.map(c=>`<div class="cmt"><div class="cmthead">${avh(c.display_name,c.avatar_thumb)}<div class="grow"><button class="pname linkish" data-cp="${esc(c.user_id)}">${esc(c.mine?"You":c.display_name||c.username||"Someone")}</button> <span class="small muted">${esc(ago(c.created_at))}</span></div></div><p class="pbody" style="margin:6px 0 4px">${esc(c.body)}</p><div class="cmtact">${c.mine||p.mine?`<button class="linkbtn" data-cd="${esc(c.id)}">Delete</button>`:""}${c.mine?"":`<button class="linkbtn" data-cr="${esc(c.id)}">Report</button>`}</div></div>`).join(""):`<div class="small muted">No encouragement yet. Be the first.</div>`;
+      box.querySelectorAll("[data-cp]").forEach(x=>x.onclick=()=>{const u=x.dataset.cp;closeSheet();setTimeout(()=>X.comPerson({dataset:{id:u}}),60)});
+      box.querySelectorAll("[data-cd]").forEach(x=>x.onclick=async()=>{x.disabled=true;await Store.sb.rpc("delete_comment",{p_id:x.dataset.cd});load()});
+      box.querySelectorAll("[data-cr]").forEach(x=>x.onclick=async()=>{x.disabled=true;await Store.sb.rpc("report_comment",{p_id:x.dataset.cr});toast("Reported. Thank you.");load()})};
+    $("#enc-form").onsubmit=async e=>{e.preventDefault();const i=$("#enc-in"),t=i.value.trim();if(!t)return;i.disabled=true;
+      const {error}=await Store.sb.rpc("add_comment",{p_post:id,p_body:t});i.disabled=false;
+      if(error){toast(/daily/i.test(error.message||"")?"Daily limit reached":"Couldn't send. Try again.");return}i.value="";await load();i.focus()};
+    load()})};
 X.comChurch=b=>churchSheet(b.dataset.id,b.dataset.name,b.dataset.addr);
 function churchResults(){if(COM.chs===null)return `<div class="small muted">Searching…</div>`;if(!COM.chs.length)return `<div class="small muted">No churches found with public members yet.</div>`;
   return COM.chs.map(c=>`<button class="row" data-x="comChurch" data-id="${esc(c.id)}" data-name="${esc(c.name)}" data-addr="${esc(c.address)}"><div class="main"><div class="t">${esc(c.name)}</div><div class="s">${esc(c.address)}</div></div><span class="chip gold">${c.members}</span></button>`).join("")}
