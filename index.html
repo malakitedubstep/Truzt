@@ -698,6 +698,10 @@ body{font-family:var(--sans);letter-spacing:0}
 
 .tbar{margin:10px 0 4px}.tbar.sm{margin:8px 0 0}.tbar-l{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-bottom:5px}.tbar-l span:first-child{color:var(--ink);font-weight:600}
 .tbar .bar{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}.tbar .bar span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#a98a4b,var(--gold))}
+
+.pgs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pg{position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#fff;aspect-ratio:3/4}
+.pg img{width:100%;height:100%;object-fit:cover;display:block}.pgn{position:absolute;left:6px;top:6px;background:rgba(0,0,0,.65);color:#fff;font:700 12px var(--sans);border-radius:99px;padding:2px 8px}
+.pgb{position:absolute;right:4px;bottom:4px;display:flex;gap:4px}.pgb .iconbtn{width:32px;height:32px;min-height:32px;background:rgba(0,0,0,.6);border-radius:99px}.pgb svg.i{width:16px;height:16px}
 </style>
 </head>
 <body>
@@ -1001,7 +1005,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v6.3-trips",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v6.4-pages",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -2777,8 +2781,22 @@ async function saveChunks(aid,file){const url=await new Promise((res,rej)=>{cons
 const chunksOf=aid=>Store.all("chunks").filter(c=>c.aid===aid).sort((a,b)=>a.i-b.i);
 function dropChunks(aid){chunksOf(aid).forEach(c=>Store.del("chunks",c.id))}
 function downloadFile(a){const cs=chunksOf(a.id);if(!cs.length||cs.length<cs[0].n){toast("The file isn't fully here yet. Try again in a moment.");return}const url=cs.map(c=>c.data).join("");fetch(url).then(r=>r.blob()).then(b=>{const l=document.createElement("a");l.href=URL.createObjectURL(b);l.download=a.file.name||"file";document.body.append(l);l.click();setTimeout(()=>{URL.revokeObjectURL(l.href);l.remove()},1500)})}
+async function pagePrep(f){const u=URL.createObjectURL(f);try{const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u});const k=Math.min(1,1700/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
+  const bl=await new Promise(r=>c.toBlob(r,"image/jpeg",.78));return{bytes:new Uint8Array(await bl.arrayBuffer()),w:c.width,h:c.height,url:URL.createObjectURL(bl)}}finally{URL.revokeObjectURL(u)}}
+function pagesToPdf(pages){const enc=new TextEncoder(),parts=[],offs=[];let off=0;const push=x=>{const b=typeof x==="string"?enc.encode(x):x;parts.push(b);off+=b.length};
+  const obj=(id,...body)=>{offs[id]=off;push(`${id} 0 obj\n`);body.forEach(push);push("\nendobj\n")};
+  push("%PDF-1.4\n%âãÏÓ\n");const n=pages.length;
+  obj(1,"<< /Type /Catalog /Pages 2 0 R >>");obj(2,`<< /Type /Pages /Kids [${pages.map((_,i)=>`${3+3*i} 0 R`).join(" ")}] /Count ${n} >>`);
+  pages.forEach((p,i)=>{const W=612,H=Math.round(612*p.h/p.w),pg=3+3*i,ct=pg+1,im=pg+2,cs=`q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
+    obj(pg,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${im} 0 R >> >> /Contents ${ct} 0 R >>`);
+    obj(ct,`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`);
+    obj(im,`<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.bytes.length} >>\nstream\n`,p.bytes,"\nendstream")});
+  const cnt=2+3*n,xs=off;push(`xref\n0 ${cnt+1}\n0000000000 65535 f \n`+Array.from({length:cnt},(_,i)=>String(offs[i+1]).padStart(10,"0")+" 00000 n \n").join(""));
+  push(`trailer\n<< /Size ${cnt+1} /Root 1 0 R >>\nstartxref\n${xs}\n%%EOF\n`);return new Blob(parts,{type:"application/pdf"})}
+function viewFile(a){const cs=chunksOf(a.id);if(!cs.length||cs.length<cs[0].n){toast("The file isn't fully here yet. Try again in a moment.");return}const w=window.open("","_blank");
+  fetch(cs.map(c=>c.data).join("")).then(r=>r.blob()).then(b=>{const u=URL.createObjectURL(new Blob([b],{type:a.file.type||b.type}));if(w)w.location.href=u;else location.href=u;setTimeout(()=>URL.revokeObjectURL(u),6e5)}).catch(()=>{if(w)w.close();toast("Couldn't open the file.")})}
 function archiveSheet(id,preset){
-  const a=id?Store.get("archive",id):null,o=a||{type:"Sermon",...(preset||{})};let pending=null;
+  const a=id?Store.get("archive",id):null,o=a||{type:"Sermon",...(preset||{})};let pending=null,pages=[];
   const quick=!a&&preset&&preset.quick,svcDef=new Date().getDay()===3?"Wednesday":"Sunday",autoT=(sv,d)=>`${sv} sermon, ${fmt(d)}`;
   openSheet(a?"Archive item":quick?"Save Sermon":"Add to the Archive",`
    ${quick?`<div class="segs" id="ar-sv">${["Sunday","Wednesday"].map(v=>`<button type="button" class="seg ${v===svcDef?"on":""}" data-v="${v}">${v}</button>`).join("")}</div><div class="field"><label for="ar-d">Service date</label><input type="date" id="ar-d" value="${today()}"></div>`:""}
@@ -2788,9 +2806,9 @@ function archiveSheet(id,preset){
    <div class="two"><div class="field"><label for="ar-tp">Topics</label><input type="text" id="ar-tp" value="${esc(quick?svcDef:(o.topics||[]).join(", "))}" placeholder="grace, prayer"></div><div class="field"><label for="ar-r">Scripture references</label><input type="text" id="ar-r" value="${esc((o.refs||[]).join("; "))}" placeholder="Romans 8; Psalm 23"></div></div>
    <div class="field"><label for="ar-n">My notes</label><textarea id="ar-n" class="serif" rows="4" placeholder="Your own observations">${esc(o.notes||"")}</textarea></div>
    <div class="field"><label for="ar-sn">Notes from the source</label><textarea id="ar-sn" rows="3" placeholder="Quotes or points from the author, kept separate from yours">${esc(o.sourceNotes||"")}</textarea></div>
-   <div class="field"><label>Document (take a photo, or attach a PDF, image or text file, up to 3 MB)</label><div id="ar-f"></div></div>
+   <div class="field"><label>${quick?"Sermon notes or bulletin (take a photo of each page)":"Document (photograph each page, or attach a PDF, image or text file)"}</label><div id="ar-f"></div></div>
    <button class="btn primary block" id="ar-save">${quick?"Save Sermon":"Save"}</button>${a?`<button class="btn danger block" id="ar-del" style="margin-top:10px">Delete</button>`:""}`,()=>{
-    const pick=`<div class="two"><label class="btn" for="ar-cam">${ic("plus")}Take a photo</label><label class="btn" for="ar-file">Choose a file</label></div><input type="file" id="ar-cam" class="srfile" accept="image/*" capture="environment"><input type="file" id="ar-file" class="srfile">`;
+    const pickH=()=>`<div class="two"><label class="btn" for="ar-cam">${ic("plus")}${pages.length?"Take next page":"Take a photo"}</label><label class="btn" for="ar-file">${pages.length?"Add from photos":"Choose files"}</label></div><input type="file" id="ar-cam" class="srfile" accept="image/*" capture="environment"><input type="file" id="ar-file" class="srfile" multiple>`;
     const prep=async f=>{if(!/^image\//.test(f.type)||f.type==="image/gif"||f.type==="image/svg+xml")return f;
       try{const u=URL.createObjectURL(f),im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u});const k=Math.min(1,2000/Math.max(im.width,im.height));
         if(k===1&&f.size<900*1024){URL.revokeObjectURL(u);return f}
@@ -2798,19 +2816,30 @@ function archiveSheet(id,preset){
         const bl=await new Promise(r=>c.toBlob(r,"image/jpeg",.82));if(!bl)return f;const d=new Date(),p2=n=>String(n).padStart(2,"0");
         const nm=/^image\.(jpe?g|png)$/i.test(f.name)||/^\d+\.(jpe?g|png)$/i.test(f.name)?`Photo ${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())} ${p2(d.getHours())}${p2(d.getMinutes())}.jpg`:f.name.replace(/\.[^.]+$/,"")+".jpg";
         return new File([bl],nm,{type:"image/jpeg"})}catch(e){return f}};
-    const take=async f=>{if(!f)return;toast("Preparing…");f=await prep(f);if(f.size>MAXF){toast("That file is over 3 MB. Link to it instead, or attach a smaller one.");return}pending=f;drawF()};
-    const drawF=()=>{const prev=pending&&/^image\//.test(pending.type)?`<img id="ar-pv" alt="" style="width:100%;max-height:260px;object-fit:contain;border-radius:12px;margin-bottom:8px;background:rgba(255,255,255,.04)">`:"";
-      $("#ar-f").innerHTML=pending?`${prev}<p class="small" style="margin-bottom:8px">${esc(pending.name)} (${Math.round(pending.size/1024)} KB) will be saved.</p>${pick}`:a&&a.file?`<p class="small" style="margin-bottom:8px">${esc(a.file.name)} (${Math.round(a.file.size/1024)} KB)</p><button class="btn block" id="ar-fd" style="margin-bottom:8px">Download</button><p class="small muted" style="margin-bottom:6px">Replace it with:</p>${pick}`:pick;
+    const isImg=f=>/^image\//.test(f.type)&&f.type!=="image/gif"&&f.type!=="image/svg+xml";
+    const addPages=async fs=>{toast(fs.length>1?`Preparing ${fs.length} pages…`:"Preparing…");for(const f of fs){try{pages.push(await pagePrep(f))}catch(e){toast("Couldn't read one of those pictures.")}}pending=null;drawF()};
+    const take=async f=>{if(!f)return;toast("Preparing…");f=await prep(f);if(f.size>MAXF){toast("That file is over 3 MB. Link to it instead, or attach a smaller one.");return}pending=f;pages.forEach(x=>URL.revokeObjectURL(x.url));pages=[];drawF()};
+    const drawF=()=>{
+      if(pages.length){$("#ar-f").innerHTML=`<div class="pgs">${pages.map((x,i)=>`<div class="pg"><img src="${x.url}" alt="Page ${i+1}"><span class="pgn">${i+1}</span><div class="pgb">${i?`<button type="button" class="iconbtn" data-pgl="${i}" aria-label="Move page ${i+1} earlier">${ic("back")}</button>`:""}<button type="button" class="iconbtn" data-pgx="${i}" aria-label="Remove page ${i+1}">${ic("x")}</button></div></div>`).join("")}</div>
+        <p class="small" style="margin:8px 0">${pages.length} page${pages.length===1?"":"s"} will be saved together as one PDF${a&&a.file?`, replacing ${esc(a.file.name)}`:""}.</p>${pickH()}`;
+        $("#ar-f").querySelectorAll("[data-pgx]").forEach(b=>b.onclick=()=>{const i=+b.dataset.pgx;URL.revokeObjectURL(pages[i].url);pages.splice(i,1);drawF()});
+        $("#ar-f").querySelectorAll("[data-pgl]").forEach(b=>b.onclick=()=>{const i=+b.dataset.pgl;[pages[i-1],pages[i]]=[pages[i],pages[i-1]];drawF()})}
+      else{const prev=pending&&/^image\//.test(pending.type)?`<img id="ar-pv" alt="" style="width:100%;max-height:260px;object-fit:contain;border-radius:12px;margin-bottom:8px;background:rgba(255,255,255,.04)">`:"";
+      $("#ar-f").innerHTML=pending?`${prev}<p class="small" style="margin-bottom:8px">${esc(pending.name)} (${Math.round(pending.size/1024)} KB) will be saved.</p>${pickH()}`:a&&a.file?`<p class="small" style="margin-bottom:8px">${esc(a.file.name)} (${Math.round(a.file.size/1024)} KB)${a.pages?` · ${a.pages} pages`:""}</p><div class="two" style="margin-bottom:8px"><button class="btn gold" id="ar-fv">View</button><button class="btn" id="ar-fd">Download</button></div><p class="small muted" style="margin-bottom:6px">Replace it with:</p>${pickH()}`:pickH();
       if(pending&&$("#ar-pv"))$("#ar-pv").src=URL.createObjectURL(pending);
       if($("#ar-fd"))$("#ar-fd").onclick=()=>downloadFile(a);
-      ["ar-cam","ar-file"].forEach(id=>{$("#"+id).onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.value="";take(f)}})};
+      if($("#ar-fv"))$("#ar-fv").onclick=()=>viewFile(a)}
+      $("#ar-cam").onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(f)addPages([f])};
+      $("#ar-file").onchange=e=>{const fs=[...(e.target.files||[])];e.target.value="";if(!fs.length)return;
+        if(fs.every(isImg)&&(fs.length>1||pages.length||quick))addPages(fs);else if(fs.length===1)take(fs[0]);else toast("Choose several photos, or one document.")}};
     drawF();
     if(quick){let svc=svcDef,last=autoT(svc,today());const sync=()=>{const d=$("#ar-d").value||today();const t=$("#ar-t");if(t.value.trim()===last||!t.value.trim())t.value=autoT(svc,d);last=autoT(svc,d);const tp=$("#ar-tp");tp.value=tp.value.split(",").map(x=>x.trim()).filter(x=>x&&x!=="Sunday"&&x!=="Wednesday").concat(svc).join(", ")};
       document.querySelectorAll("#ar-sv [data-v]").forEach(b=>b.onclick=()=>{svc=b.dataset.v;document.querySelectorAll("#ar-sv [data-v]").forEach(x=>x.classList.toggle("on",x===b));sync()});$("#ar-d").onchange=sync}
     $("#ar-save").onclick=async()=>{const title=$("#ar-t").value.trim();if(!title){toast("Give it a title.");return}
       const b=$("#ar-save");b.disabled=true;b.textContent="Saving…";
       const n={...(a||{id:uid(),createdAt:(quick&&$("#ar-d").value)||today()}),title,type:$("#ar-y").value,source:$("#ar-s").value.trim(),link:$("#ar-l").value.trim(),topics:$("#ar-tp").value.split(",").map(x=>x.trim()).filter(Boolean),refs:$("#ar-r").value.split(/[;]/).map(x=>x.trim()).filter(Boolean),notes:$("#ar-n").value.trim(),sourceNotes:$("#ar-sn").value.trim()};
-      try{if(pending){dropChunks(n.id);const cnt=await saveChunks(n.id,pending);n.file={name:pending.name,type:pending.type,size:pending.size,n:cnt};n.text="";
+      try{if(pages.length){b.textContent="Building the PDF…";const bl=pagesToPdf(pages);if(bl.size>12*1024*1024)throw new Error("big");pending=new File([bl],(title.replace(/[\\/:*?"<>|]+/g,"").slice(0,60)||"Pages")+".pdf",{type:"application/pdf"});n.pages=pages.length}
+        if(pending){dropChunks(n.id);const cnt=await saveChunks(n.id,pending);n.file={name:pending.name,type:pending.type,size:pending.size,n:cnt};n.text="";
           try{if(/pdf$/i.test(pending.type)||/\.pdf$/i.test(pending.name))n.text=String(await pdfToText(pending)).slice(0,200000);else if(/^text\//.test(pending.type)||/\.(txt|md)$/i.test(pending.name))n.text=(await pending.text()).slice(0,200000)}catch(e){}}
         Store.put("archive",n);closeSheet();if(quick)toast("Sermon saved to your Archive")}catch(e){b.disabled=false;b.textContent=quick?"Save Sermon":"Save";toast("Couldn't save that file.")}};
     if($("#ar-del"))$("#ar-del").onclick=async()=>{if(await confirmBox(`Delete “${a.title}”?`)){dropChunks(a.id);Store.del("archive",a.id);closeSheet()}};
