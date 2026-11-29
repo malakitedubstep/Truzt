@@ -489,6 +489,18 @@ mark{background:rgba(198,172,112,.30)}
 .popup{background:var(--sheetbg);border:1px solid var(--line);color:var(--ink)}
 .hlbar,.hlpop,.hpop{background:var(--sheetbg)!important;border:1px solid var(--line)!important;box-shadow:0 10px 28px rgba(0,0,0,.35)!important}
 #fbBtn{display:none!important}
+#lock{position:fixed;inset:0;z-index:120;background:var(--bg);display:grid;place-items:center;padding:20px;overflow:auto}
+.lockbox{width:100%;max-width:320px;text-align:center}
+.lockimg{width:64px;height:64px;border-radius:16px;margin:0 auto 16px;display:block;box-shadow:0 0 0 1px var(--line)}
+.lockbox h2{margin:0 0 4px}.lockbox .small{min-height:20px;margin:0 0 18px}
+.pdots{display:flex;gap:16px;justify-content:center;margin-bottom:24px}
+.pdots i{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--gold2);transition:background .12s}
+.pdots i.on{background:var(--gold)}
+.pdots.shake{animation:shk .35s}@keyframes shk{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;justify-items:center}
+.key{width:72px;height:72px;border-radius:50%;background:var(--panel);border:1px solid var(--line);color:var(--ink);font:500 26px var(--display);display:grid;place-items:center}
+.key:active{background:var(--panel2);border-color:var(--line2)}
+.lkfoot{display:flex;justify-content:center;gap:22px;margin-top:14px;min-height:40px}
 #auth{background:var(--bg)}
 .authcard{background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:18px}
 /* splash */
@@ -774,7 +786,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v2.2-circles",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v2.3-lock",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -1786,6 +1798,7 @@ function accountBlock(){
 function viewSettings(){
   const s=settings(); const where={claude:"Saved privately to your Claude account — follows you across devices.",supabase:"Saved to your Supabase database — follows you across devices.",device:"Saved on this device only. Export a backup now and then."}[Store.mode];
   return `<div class="pagehead"><h1>Settings</h1></div>
+  <section class="panel"><h3 style="margin-bottom:6px">App lock</h3><p class="small muted" style="margin-bottom:12px">Ask for a 4-digit PIN when you open Truzt, so no one else can read your entries on this phone.</p>${lockGet()?`<div class="two"><button class="btn block" data-x="lockChange">Change PIN</button><button class="btn block" data-x="lockOff">Turn off</button></div>`:`<button class="btn block" data-x="lockOn">${ic("check")}Turn on app lock</button>`}</section>
   <section class="panel"><h3 style="margin-bottom:10px">Appearance</h3><div class="themes">
     ${[["dark","Dark",""],["light","Light","light"],["auto","Match device","auto"]].map(([k,n,c])=>`<button class="thm ${c} ${themePref()===k?"on":""}" data-theme-pick="${k}" aria-pressed="${themePref()===k}"><i></i><span>${n}</span></button>`).join("")}
   </div><p class="small muted" style="margin-top:8px">Saved with your own account.</p></section>
@@ -2107,6 +2120,43 @@ X.cirLeave=async b=>{const c=CIR.circles.find(x=>x.id===b.dataset.id);if(!c)retu
   if(!await confirmBox(own?"Delete this circle for everyone? Its shared requests will be removed.":"Leave this circle?",own?"Delete":"Leave"))return;
   const {error}=own?await Store.sb.from("circles").delete().eq("id",c.id):await Store.sb.from("circle_members").delete().eq("circle_id",c.id).eq("user_id",CIR.uid);
   if(error){toast("Couldn't do that. Try again.");return}CIR.open=null;CIR.loaded=false;loadCircles()};
+
+/* ===== App lock (optional PIN, stored only on this device) ===== */
+const LOCKK="truzt-lock";
+const lockGet=()=>{try{return JSON.parse(localStorage.getItem(LOCKK)||"null")}catch(e){return null}};
+async function pinHash(pin,salt){const t=salt+":"+pin;try{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}catch(e){let h=5381;for(const c of t)h=((h<<5)+h+c.charCodeAt(0))>>>0;return "x"+h}}
+function pinPad(title,sub,onPin,opts={}){
+  document.querySelector("#lock")&&document.querySelector("#lock").remove();
+  const o=document.createElement("div");o.id="lock";o.setAttribute("role","dialog");o.setAttribute("aria-modal","true");o.setAttribute("aria-label",title);let pin="";
+  o.innerHTML=`<div class="lockbox"><img src="images/logo.jpg" alt="" class="lockimg"><h2>${esc(title)}</h2><p class="muted small" id="lk-s">${esc(sub||"")}</p>
+    <div class="pdots" id="lk-d">${"<i></i>".repeat(4)}</div>
+    <div class="pad">${[1,2,3,4,5,6,7,8,9,"",0,"⌫"].map(k=>k===""?"<span></span>":`<button type="button" class="key" data-k="${k}" aria-label="${k==="⌫"?"Delete":k}">${k}</button>`).join("")}</div>
+    <div class="lkfoot">${opts.cancel?`<button class="linkbtn" id="lk-c">Cancel</button>`:""}${opts.forgot?`<button class="linkbtn" id="lk-f">Forgot PIN?</button>`:""}</div></div>`;
+  const dots=()=>o.querySelectorAll("#lk-d i").forEach((d,i)=>d.classList.toggle("on",i<pin.length));
+  o.addEventListener("click",async e=>{const k=e.target.closest("[data-k]");if(k){const v=k.dataset.k;if(v==="⌫")pin=pin.slice(0,-1);else if(pin.length<4)pin+=v;dots();
+      if(pin.length===4){const ok=await onPin(pin);if(ok===false){pin="";dots();const d=o.querySelector("#lk-d");d.classList.remove("shake");void d.offsetWidth;d.classList.add("shake")}}return}
+    if(e.target.closest("#lk-c")){o.remove();opts.onCancel&&opts.onCancel()}
+    if(e.target.closest("#lk-f")){o.remove();forgotPin()}});
+  document.body.append(o);return o}
+function showLock(){if(!lockGet()||document.querySelector("#lock"))return;
+  pinPad("Truzt is locked","Enter your PIN",async pin=>{const L=lockGet();if(!L)return true;if(await pinHash(pin,L.salt)===L.hash){document.querySelector("#lock").remove();return true}
+    const s=document.querySelector("#lk-s");if(s)s.textContent="That PIN didn't match";return false},{forgot:true})}
+async function forgotPin(){
+  if(Store.mode==="supabase"&&Store.account){if(await confirmBox("Sign out to remove the lock? You'll sign in again with your username and password. Your entries stay safe.","Sign out")){try{localStorage.removeItem(LOCKK)}catch(e){}Store.account.signOut()}else showLock()}
+  else{toast("Without an account the PIN can't be reset. Try again.");showLock()}}
+function setPinFlow(onDone){
+  pinPad("Choose a PIN","4 digits",first=>{
+    pinPad("Confirm your PIN","Enter it once more",async again=>{
+      if(again!==first){const s=document.querySelector("#lk-s");if(s)s.textContent="They didn't match. Try again";return false}
+      const salt=uid();try{localStorage.setItem(LOCKK,JSON.stringify({salt,hash:await pinHash(first,salt)}))}catch(e){toast("Couldn't save the PIN");document.querySelector("#lock").remove();return true}
+      document.querySelector("#lock").remove();toast("App lock is on");onDone&&onDone();return true},{cancel:true});
+    return true},{cancel:true});}
+X.lockOn=()=>setPinFlow(()=>render());
+X.lockOff=async()=>{if(await confirmBox("Turn off the app lock?","Turn off")){try{localStorage.removeItem(LOCKK)}catch(e){}toast("App lock is off");render()}};
+X.lockChange=()=>pinPad("Enter current PIN","",async pin=>{const L=lockGet();if(L&&await pinHash(pin,L.salt)===L.hash){document.querySelector("#lock").remove();setPinFlow(()=>render());return true}
+  const s=document.querySelector("#lk-s");if(s)s.textContent="That PIN didn't match";return false},{cancel:true});
+let hiddenAt=0;document.addEventListener("visibilitychange",()=>{if(document.hidden)hiddenAt=Date.now();else if(lockGet()&&hiddenAt&&Date.now()-hiddenAt>45000)showLock()});
+showLock();
 
 const VIEWS={home:viewHome,vision:viewVision,walk:viewWalk,sunday:viewSunday,stewardship:viewSteward,archive:viewArchive,fellowship:viewFellowship,search:viewSearch,word:viewWord,prayer:viewPrayer,more:viewMore,altars:viewAltars,heart:viewHeart,settings:viewSettings};
 const TABS=["home","word","prayer","walk","more"];
