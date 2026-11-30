@@ -719,6 +719,12 @@ body{font-family:var(--sans);letter-spacing:0}
 .fbr.seen{opacity:.6}
 
 .addpr{margin:0 0 12px}.btn.addpill{min-height:36px;padding:6px 14px;font-size:14px;border-color:var(--line2);color:var(--gold)}
+
+.wssearch{margin-bottom:12px}.wssearch input{flex:1}
+.wsres-h{text-align:center;padding:4px 10px 14px;border-bottom:1px solid var(--line2);margin:6px 0 4px;line-height:1.6}.wsres-h b{color:var(--gold)}
+.wsbk{border-bottom:1px solid var(--line)}.wsbk summary{display:flex;justify-content:space-between;align-items:center;padding:12px 4px;cursor:pointer;list-style:none;font-weight:600}.wsbk summary::-webkit-details-marker{display:none}
+.wsbk-b{padding:0 4px 10px}.wsvr{display:block;width:100%;padding:8px 0;border-top:1px solid var(--line)}
+mark.wm{background:none;color:var(--gold);font-weight:700;text-decoration:underline;text-underline-offset:3px}
 </style>
 </head>
 <body>
@@ -1022,7 +1028,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v7.2-addpr",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v7.3-wsearch",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -1528,10 +1534,53 @@ function wsCreate(sids,title,ref,word){
   let st=same;if(!st){st={id:uid(),title,sids,verses:[],ans:{},createdAt:today(),word:word||""}}else if(word&&!st.word)st.word=word;
   if(ref&&!st.verses.some(v=>v.ref===ref))st.verses.push({ref});
   Store.put("wstudies",st);return st}
+/* ---- Bible word search (Study > Word studies) ---- */
+let wsQ="",wsQf="",wsQb=null;
+function wsParseQ(q){q=String(q||"").trim().toLowerCase().replace(/[“”"]/g,"");if(!q)return null;
+  const star=/\*$/.test(q),w=q.replace(/\*+$/,"").replace(/[^a-z' -]/g,"").trim();if(w.length<2)return null;
+  if(/\s/.test(w))return{q,phrase:w,label:w};
+  const T=wsTokens();if(!T)return{q,w,star,forms:[]};
+  const forms=star?[...T].filter(([t])=>t.startsWith(w)).sort((a,b)=>b[1]-a[1]):T.has(w)?[[w,T.get(w)]]:[];
+  return{q,w,star,forms,label:star?w+"*":w}}
+function wsSearchHits(P,only){
+  const F=wsFlatten();if(!F||!P)return null;let re;
+  if(P.phrase)re=new RegExp("\\b"+P.phrase.replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/\s+/g,"\\s+")+"\\b","g");
+  else{const fs=only?[only]:P.forms.map(f=>f[0]);if(!fs.length)return{hits:[],tot:0,re:null};re=new RegExp("\\b("+fs.join("|")+")\\b","g")}
+  const hits=[];let tot=0;for(const v of F){const m=v[2].match(re);if(m){hits.push([v[3],v[4],v[5],m.length]);tot+=m.length}}
+  return{hits,tot,re:new RegExp(re.source,"gi")}}
+function wsMark(t,re){return re?esc(t).replace(re,m=>`<mark class="wm">${m}</mark>`):esc(t)}
+function wsSearchView(){
+  const box=`<div class="wssearch"><div style="display:flex;gap:8px"><input type="search" id="wsq" value="${esc(wsQ)}" placeholder="Search a word, e.g. mind or mind*" autocapitalize="off" autocorrect="off" enterkeyhint="search"><button class="btn primary" data-wsgo>Search</button></div>
+   <p class="small muted" style="margin:6px 0 0">Add * to include every form: mind* finds mind, minds, minded, mindful.</p></div>`;
+  if(!wsQ)return box;
+  if(KJV.state!=="ready"){loadKJV().then(()=>{if(route==="word"&&!sheetEl)render()});return box+`<p class="muted">Loading the Bible text…</p>`}
+  const P=wsParseQ(wsQ);if(!P)return box+`<p class="muted">Type at least two letters.</p>`;
+  const R=wsSearchHits(P,wsQf||null);
+  if(!R.hits.length)return box+`<div class="empty">“${esc(P.label)}” isn't in the KJV.${P.star?"":" Try adding * to find other forms."}</div>`;
+  const ot=R.hits.filter(h=>h[0]<39),otN=ot.reduce((a,h)=>a+h[3],0);
+  const sect=WS_SECT.map(([n,a,b])=>[n,R.hits.filter(h=>h[0]>=a&&h[0]<=b).length]).filter(x=>x[1]);
+  const byB=new Map();R.hits.forEach(h=>{byB.has(h[0])||byB.set(h[0],[]);byB.get(h[0]).push(h)});
+  const head=`<div class="wsres-h"><div class="serif" style="font-size:1.35rem">“${esc(wsQf||P.label)}”</div><div>occurs <b>${R.tot}</b> time${R.tot===1?"":"s"} in <b>${R.hits.length}</b> verse${R.hits.length===1?"":"s"} in the KJV</div><div class="small muted">${otN} in the Old Testament · ${R.tot-otN} in the New</div></div>`;
+  const forms=P.star&&P.forms.length>1?`<div class="label" style="margin-top:12px">Every form · tap one to see only it</div><div class="sfl" style="margin-top:4px"><button class="schip wsf ${!wsQf?"on":""}" data-wsf="">All forms · ${P.forms.reduce((a,f)=>a+f[1],0)}</button>${P.forms.map(([t,n])=>`<button class="schip wsf ${wsQf===t?"on":""}" data-wsf="${esc(t)}">${esc(t)} · ${n}</button>`).join("")}</div>`:"";
+  return box+`<section class="panel">`+head+forms+`
+   <button class="btn gold block" data-wsstart style="margin-top:14px">${ic("pen")}Start a word study on “${esc(wsQf||P.label)}”</button>
+   <div class="label" style="margin-top:18px">Where it appears</div><div class="wsbars">${wsBars(sect)}</div>
+   <div class="label" style="margin-top:18px">Key chapters</div>${wsKeyHtml(R.hits)}
+   <div class="label" style="margin-top:18px">Every verse, by book</div>
+   ${[...byB.entries()].map(([bi,hs])=>`<details class="wsbk" data-wsbk="${bi}"${byB.size<=2?" open":""}><summary><span>${esc(BOOKS[bi][0])}</span><span class="small muted">${hs.length} verse${hs.length===1?"":"s"}</span></summary><div class="wsbk-b">${byB.size<=2?wsBookVerses(bi,hs,R.re):""}</div></details>`).join("")}</section>`}
+function wsBookVerses(bi,hs,re){const bk=BOOKS[bi][0];return hs.map(h=>{const ref=`${bk} ${h[1]}:${h[2]}`;return `<button class="wsk-r wsvr" data-open-ref="${esc(ref)}"><b>${h[1]}:${h[2]}</b> ${wsMark(kjvRef(ref)||"",re)}</button>`}).join("")}
+document.addEventListener("toggle",e=>{const d=e.target;if(!d.matches||!d.matches("details[data-wsbk]")||!d.open)return;const b=d.querySelector(".wsbk-b");if(b.innerHTML)return;
+  const P=wsParseQ(wsQ),R=wsSearchHits(P,wsQf||null),bi=+d.dataset.wsbk;b.innerHTML=wsBookVerses(bi,R.hits.filter(h=>h[0]===bi),R.re)},true);
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target&&e.target.id==="wsq"){e.preventDefault();wsQ=e.target.value.trim();wsQf="";render()}});
+/* find the original words behind an English word */
+function wsOrigCandidates(forms){const re=new RegExp("\\b("+forms.join("|")+")\\b","i"),c=new Map();
+  BOOKS.forEach(([b])=>{const bk=SB[b];if(!bk)return;bk.forEach(ch=>ch.forEach(v=>{if(!v)return;for(const sg of v.split("|")){const k=sg.lastIndexOf("~");if(k<0)continue;if(re.test(sg.slice(0,k)))sg.slice(k+1).split(",").forEach(id=>{if(id!=="G3588"&&id!=="H853")c.set(id,(c.get(id)||0)+1)})}}))});
+  return [...c.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8)}
 function wsList(){
   const L=Store.all("wstudies").sort((a,b)=>(b.updatedAt||"").localeCompare(a.updatedAt||""));
-  return `<p class="muted small" style="margin:0 0 12px;line-height:1.5">A word study follows one word through the whole Bible: what it meant in Hebrew or Greek, where it first appears, where it last appears, and what it shows about God.</p>`+
-   (L.length?`<div class="list">${L.map(s=>`<button class="row" data-ws="${s.id}"><div class="main"><div class="t">${esc(s.title)}</div><div class="small muted">${s.sids.join(" · ")} · ${s.verses.length} verse${s.verses.length===1?"":"s"} · ${WS_Q.filter(q=>s.ans&&s.ans[q[1]]).length}/${WS_Q.length} answered</div></div></button>`).join("")}</div>`:`<div class="empty">No word studies yet. Start with a word you keep wondering about, like grace, love, faith or peace.</div>`)+
+  if(wsQ)return wsSearchView()+`<button class="btn block" data-wsclear style="margin-top:16px">Back to my word studies</button>`;
+  return wsSearchView()+`<div class="label" style="margin-top:18px">My word studies</div><p class="muted small" style="margin:0 0 12px;line-height:1.5">A word study follows one word through the whole Bible: what it meant in Hebrew or Greek, where it first appears, where it last appears, and what it shows about God.</p>`+
+   (L.length?`<div class="list">${L.map(s=>`<button class="row" data-ws="${s.id}"><div class="main"><div class="t">${esc(s.title)}</div><div class="small muted">${[s.word&&("“"+s.word+(s.star?"*":"")+"”"),...s.sids].filter(Boolean).join(" · ")} · ${s.verses.length} verse${s.verses.length===1?"":"s"} · ${WS_Q.filter(q=>s.ans&&s.ans[q[1]]).length}/${WS_Q.length} answered</div></div></button>`).join("")}</div>`:`<div class="empty">No word studies yet. Start with a word you keep wondering about, like grace, love, faith or peace.</div>`)+
    `<button class="btn primary block" data-wsnew style="margin-top:14px">${ic("plus")}Start a word study</button>`}
 function wsNewSheet(pre){
   const pick=new Map();
@@ -1557,7 +1606,7 @@ function wsVerseBox(label,h){if(!h)return"";const ref=wsRef(h);return `<button c
 async function wsSheet(id){
   let st=Store.get("wstudies",id);if(!st)return;
   try{await Promise.all([sDict("g"),sDict("h")])}catch(e){return toast("Couldn't load Strong's. Check your connection.")}
-  const need=!wsAllLoaded();
+  const need=st.sids.length>0&&!wsAllLoaded();
   openSheet(st.title,`<div id="ws-body">${need?`<p class="muted" id="ws-prog">Counting every verse in the Bible…</p>`:""}</div>`,s=>{
     let saveT=null;const body=s.querySelector("#ws-body");
     const flush=()=>{clearTimeout(saveT);saveT=null;const t=s.querySelector("#ws-title");if(t&&t.value.trim())st.title=t.value.trim();s.querySelectorAll("[data-wq]").forEach(x=>{st.ans=st.ans||{};if(x.value.trim())st.ans[x.dataset.wq]=x.value.trim();else delete st.ans[x.dataset.wq]});Store.put("wstudies",st)};
@@ -1569,7 +1618,7 @@ async function wsSheet(id){
       body.innerHTML=`<div class="field"><label for="ws-title">Study name</label><input type="text" id="ws-title" value="${esc(st.title)}" maxlength="60"></div>
       <h3 class="serif wsh">In the English Bible</h3><div id="ws-eng">${wsEngHtml(st)}</div>
       <h3 class="serif wsh">In the original language</h3>
-      <div class="label" style="margin-top:6px">The original words</div>${st.sids.map(i=>sCard(i,true)).join("")}
+      ${st.sids.length?`      <div class="label" style="margin-top:6px">The original words</div>${st.sids.map(i=>sCard(i,true)).join("")}
       <div class="label" style="margin-top:18px">By the numbers</div>
       <p class="wssum"><b>${S.all.length}</b> verse${S.all.length===1?"":"s"} in all: <b>${S.ot}</b> in the Old Testament, <b>${S.nt}</b> in the New.</p>
       ${S.per.length>1?`<div class="small muted" style="margin-bottom:8px">${S.per.map(p=>`${p.id}: ${p.h.length} (OT ${p.ot}, NT ${p.nt})`).join(" · ")}</div>`:""}
@@ -1577,6 +1626,7 @@ async function wsSheet(id){
       ${S.all.length?`<div class="label" style="margin-top:18px">Key chapters</div>${wsKeyHtml(S.all.map(h=>[h[0],h[1],h[2],1]))}`:""}
       ${S.all.length?`<div class="label" style="margin-top:18px">First and last mention</div>${wsVerseBox("First",S.first)}${S.all.length>1?wsVerseBox("Last",S.last):""}`:""}
       ${S.ren.length?`<div class="label" style="margin-top:18px">How the KJV words it</div><div class="sfl">${S.ren.map(([w,n])=>`<span class="chip gold">${esc(w)} · ${n}</span>`).join("")}</div><p class="small muted" style="margin-top:6px">Counted from tagged phrases, so a phrase can include small helper words.</p>`:""}
+`:`<p class="small muted" style="margin:0 0 8px;line-height:1.5">See which Hebrew and Greek words are behind “${esc(st.word||st.title)}” in the KJV, then add them to this study.</p><div id="ws-orig"></div><button class="btn block" id="ws-findo">${ic("book")}Find the Hebrew and Greek words</button>`}
       <div class="label" style="margin-top:18px">Verses in this study</div>
       ${st.verses.length?`<div class="list">${st.verses.map((v,i)=>`<div class="row wsr"><button class="main" data-open-ref="${esc(v.ref)}" style="text-align:left;background:none;border:0;color:inherit;padding:0"><div class="ref">${esc(v.ref)}</div><div class="s">${esc(wsText(v.ref))}</div></button><button class="iconbtn" data-wsx="${i}" aria-label="Remove ${esc(v.ref)}">${ic("x")}</button></div>`).join("")}</div>`:`<p class="muted small">Add the verses that matter most. Search the Bible, or pick from the places this word appears.</p>`}
       <button class="btn block" id="ws-add" style="margin-top:10px">${ic("plus")}Add verses</button>
@@ -1586,6 +1636,12 @@ async function wsSheet(id){
       <button class="btn danger block" id="ws-del">Delete this study</button>`;
       body.querySelectorAll("[data-wq],#ws-title").forEach(x=>x.addEventListener("input",later));
       const wg=()=>{flush();const v=(body.querySelector("#ws-word").value||"").toLowerCase().replace(/[^a-z]/g,"");st.word=v;st.xforms=[];st.iforms=[];Store.put("wstudies",st);draw()};
+      const fo=body.querySelector("#ws-findo");if(fo)fo.onclick=async()=>{fo.disabled=true;const box=body.querySelector("#ws-orig");box.innerHTML=`<p class="muted small" id="ws-op">Reading the tagged Bible…</p>`;
+        try{await sDict("g");await sDict("h");await wsLoadAll(n=>{const p=body.querySelector("#ws-op");if(p)p.textContent=`Reading the tagged Bible… ${n}/66`})}catch(e){box.innerHTML=`<p class="muted">Couldn't load Strong's. Check your connection.</p>`;fo.disabled=false;return}
+        const E=wsEng(st),C=wsOrigCandidates(E&&E.use&&E.use.length?E.use:[st.word]);const sel=new Set(C.slice(0,2).filter(x=>x[1]>=3).map(x=>x[0]));
+        box.innerHTML=C.length?`<div class="list" style="margin-bottom:10px">${C.map(([id,n])=>{const e=(SD[id[0]==="G"?"g":"h"]||{})[id.slice(1)]||[];return `<button class="row pickrow" data-oid="${id}" aria-pressed="${sel.has(id)}"><span class="chk"></span><div class="main"><div class="t">${esc(e[1]||id)} <span class="muted small">${id} · ${id[0]==="G"?"Greek":"Hebrew"} · ${n}×</span></div><div class="s">${sClean(e[3]||e[4]||"")}</div></div></button>`}).join("")}</div><button class="btn primary block" id="ws-addo">Add to this study</button>`:`<p class="muted small">No tagged words found for this word.</p>`;
+        fo.remove();box.querySelectorAll("[data-oid]").forEach(x=>x.onclick=()=>{const id=x.dataset.oid;sel.has(id)?sel.delete(id):sel.add(id);x.setAttribute("aria-pressed",sel.has(id))});
+        const ad=box.querySelector("#ws-addo");if(ad)ad.onclick=()=>{if(!sel.size)return toast("Pick at least one word.");flush();st.sids=[...sel];Store.put("wstudies",st);draw()}};
       const wgb=body.querySelector("#ws-wgo");if(wgb){wgb.onclick=wg;body.querySelector("#ws-word").addEventListener("keydown",e=>{if(e.key==="Enter")wg()})}
       body.querySelectorAll("[data-wf]").forEach(x=>x.onclick=()=>{flush();const f=x.dataset.wf,def=x.dataset.def==="1";
         if(def){const a=new Set(st.xforms||[]);a.has(f)?a.delete(f):a.add(f);st.xforms=[...a]}else{const a=new Set(st.iforms||[]);a.has(f)?a.delete(f):a.add(f);st.iforms=[...a]}
@@ -1617,7 +1673,7 @@ function wsForms(word){
     if(on||t.startsWith(w))out.push([t,n,on])}
   return out.sort((a,b)=>(b[2]-a[2])||b[1]-a[1]).slice(0,30)}
 function wsEng(st){
-  const word=st.word;if(!word)return null;const forms=wsForms(word);if(!forms.length)return{word,forms,hits:[],tot:0};
+  const word=st.word;if(!word)return null;const T=wsTokens();const forms=st.star&&T?[...T].filter(([t])=>t.startsWith(word)).sort((a,b)=>b[1]-a[1]).map(([t,n])=>[t,n,true]).slice(0,40):wsForms(word);if(!forms.length)return{word,forms,hits:[],tot:0};
   const x=new Set(st.xforms||[]),use=forms.filter(f=>(f[2]&&!x.has(f[0]))||(!f[2]&&(st.iforms||[]).includes(f[0]))).map(f=>f[0]);
   if(!use.length)return{word,forms,use,hits:[],tot:0,per:{}};
   const re=new RegExp("\\b("+use.join("|")+")\\b","g"),hits=[],per={};let tot=0;
@@ -2088,6 +2144,12 @@ document.addEventListener("click",async e=>{
   if(b=t.closest("[data-topen]")){tSheet(b.dataset.topen);return}
   if(t.closest("[data-tnew]")){tEditSheet();return}
   if(t.closest("[data-wsnew]")){wsNewSheet();return}
+  if(t.closest("[data-wsgo]")){const i=$("#wsq");wsQ=i?i.value.trim():"";wsQf="";render();return}
+  if(t.closest("[data-wsclear]")){wsQ="";wsQf="";render();return}
+  if(b=t.closest("[data-wsf]")){wsQf=b.dataset.wsf;render();return}
+  if(t.closest("[data-wsstart]")){const P=wsParseQ(wsQ);if(!P)return;const w=wsQf||P.w||P.phrase;const title=w.charAt(0).toUpperCase()+w.slice(1);
+    const same=Store.all("wstudies").find(x=>!x.sids.length&&x.word===w&&!!x.star===!!(P.star&&!wsQf));
+    const st=same||Store.put("wstudies",{id:uid(),title,sids:[],verses:[],ans:{},createdAt:today(),word:w,star:!!(P.star&&!wsQf)});wsSheet(st.id);return}
   if(b=t.closest("[data-how-open]")){howSheet(+b.dataset.howOpen);return}
   if(t.closest("#hlbar"))return;
   if(b=t.closest("mark[data-hid]")){const sel=getSelection();if(sel&&!sel.isCollapsed)return;markBar(b.dataset.hid,b);return}
