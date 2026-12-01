@@ -725,6 +725,8 @@ body{font-family:var(--sans);letter-spacing:0}
 .wsbk{border-bottom:1px solid var(--line)}.wsbk summary{display:flex;justify-content:space-between;align-items:center;padding:12px 4px;cursor:pointer;list-style:none;font-weight:600}.wsbk summary::-webkit-details-marker{display:none}
 .wsbk-b{padding:0 4px 10px}.wsvr{display:block;width:100%;padding:8px 0;border-top:1px solid var(--line)}
 mark.wm{background:none;color:var(--gold);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+
+.nsw{overflow:hidden;will-change:transform}.btn.nprayed{min-height:34px;padding:6px 12px;font-size:13px;flex:0 0 auto;border-color:var(--line2);color:var(--gold)}.btn.nprayed.on{background:rgba(198,172,112,.15)}
 </style>
 </head>
 <body>
@@ -1028,7 +1030,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v7.3-wsearch",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v7.4-nswipe",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -2488,7 +2490,7 @@ const notifState=()=>Store.get("settings","notif")||{id:"notif",dismissed:{},pop
 function notifItems(){
   const t=today(),items=[];
   Store.all("prayers").filter(p=>reminderDue(p,t)).sort((a,b)=>((a.reminder||{}).time||"99").localeCompare((b.reminder||{}).time||"99"))
-    .forEach(p=>items.push({k:"p:"+p.id,icon:"flame",title:p.title,sub:`Prayer reminder${p.reminder.time?" · "+fmtTime(p.reminder.time):""}${(p.prayed||[]).includes(t)?" · prayed today":""}`,open:`data-prayer="${esc(p.id)}"`}));
+    .forEach(p=>items.push({k:"p:"+p.id,icon:"flame",title:p.title,sub:`Prayer reminder${p.reminder.time?" · "+fmtTime(p.reminder.time):""}${(p.prayed||[]).includes(t)?" · prayed today":""}`,open:`data-prayer="${esc(p.id)}"`,pid:p.id,done:(p.prayed||[]).includes(t)}));
   const l=typeof clLists==="function"?clLists()[0]:null;
   if(l&&(Date.now()-new Date(l.uploadedAt).getTime())/864e5<=14){const d=clDiff(l);if(d.n||d.u)items.push({k:"c:"+l.id,icon:"people",title:`Church prayer list: ${d.n} new · ${d.u} updated`,sub:l.listDate?fmt(l.listDate):"",open:`data-act="clOpen"`})}
   const dis=notifState().dismissed||{};return items.filter(i=>dis[i.k]!==t);
@@ -2503,13 +2505,25 @@ async function actLoad(force){if(!cirOK())return;if(!force&&Date.now()-ACT.last<
   try{const {data,error}=await Store.sb.rpc("my_activity",{p_since:seen});if(!error){ACT.items=data||[];updateBell()}}catch(e){}}
 function actSeen(){Store.put("settings",{id:"actseen",t:new Date().toISOString()});ACT.items=ACT.items.filter(a=>a.kind==="friend");updateBell()}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)actLoad(true)});setInterval(()=>{if(!document.hidden)actLoad(true)},180000);
+function nGone(r,fn){fn&&fn();if(!r){updateBell();return}r.style.transition="transform .22s ease,opacity .22s ease,max-height .25s ease .15s,margin .25s ease .15s,padding .25s ease .15s";r.style.maxHeight=r.offsetHeight+"px";
+  requestAnimationFrame(()=>{r.style.transform="translateX(-110%)";r.style.opacity="0";r.style.maxHeight="0";r.style.paddingTop=r.style.paddingBottom="0";r.style.marginBottom="0"});
+  setTimeout(()=>{const sh=r.closest(".sheet");r.remove();updateBell();if(sh&&!sh.querySelector(".nsw")&&sheetEl){closeSheet(true);notifSheet()}},450)}
+function nSwipe(s){s.querySelectorAll(".nsw").forEach(r=>{let x0=null,y0=0,dx=0,lock=null;
+  r.addEventListener("touchstart",e=>{const t=e.touches[0];x0=t.clientX;y0=t.clientY;dx=0;lock=null;r.style.transition="none"},{passive:true});
+  r.addEventListener("touchmove",e=>{if(x0===null)return;const t=e.touches[0],ddx=t.clientX-x0,ddy=t.clientY-y0;if(lock===null&&(Math.abs(ddx)>8||Math.abs(ddy)>8))lock=Math.abs(ddx)>Math.abs(ddy)?"x":"y";if(lock!=="x")return;dx=Math.min(0,ddx);r.style.transform=`translateX(${dx}px)`;r.style.opacity=String(1+dx/300)},{passive:true});
+  r.addEventListener("touchend",()=>{if(x0===null)return;x0=null;if(lock==="x"&&dx<-90){r.dataset.swiped=1;setTimeout(()=>delete r.dataset.swiped,400);
+      if(r.dataset.swk)nGone(r,()=>dismissNotif([r.dataset.swk]));else{const a=ACT.items[+r.dataset.swa];nGone(r,()=>{ACT.items=ACT.items.filter(x=>x!==a);if(a&&a.kind!=="friend")actSeen()})}}
+    else{r.style.transition="transform .2s ease,opacity .2s";r.style.transform="";r.style.opacity=""}});
+  r.addEventListener("click",e=>{if(r.dataset.swiped){e.stopPropagation();e.preventDefault()}},{capture:true})})}
 function notifSheet(){
   const items=notifItems(),acts=ACT.items.slice(),own=isAdmin&&(fbN||helpN)?`<div class="label" style="margin:0 0 8px">App owner</div><div class="list" style="margin-bottom:14px">${fbN?`<button class="row nrow" id="n-fb"><span class="ph" style="margin:0"><span class="ic">${pic("chat")}</span></span><div class="main"><div class="t">${fbN} new feedback</div><div class="s">From your testers</div></div>${ic("chev")}</button>`:""}${helpN?`<button class="row nrow" id="n-help"><span class="ph" style="margin:0"><span class="ic">${pic("user")}</span></span><div class="main"><div class="t">${helpN} ${helpN===1?"person needs":"people need"} help signing in</div><div class="s">Help requests</div></div>${ic("chev")}</button>`:""}</div>`:"";
-  const actHtml=acts.length?`<div class="label" style="margin:0 0 8px">Community</div><div class="list" style="margin-bottom:14px">${acts.map(a=>`<button class="row nrow" data-ago="${a.kind==="friend"?"friends":"feed"}"><span class="ph" style="margin:0"><span class="ic">${pic(a.kind==="friend"?"people":a.kind==="comment"?"pen":"heart")}</span></span><div class="main"><div class="t">${esc(actTitle(a))}</div>${a.body?`<div class="s">${esc(a.body)}</div>`:""}</div>${ic("chev")}</button>`).join("")}</div>`:"";
-  const rem=items.length?`${acts.length?`<div class="label" style="margin:0 0 8px">Reminders</div>`:""}<div class="list">${items.map(i=>`<div class="row nrow"><span class="ph" style="margin:0"><span class="ic">${pic(i.icon)}</span></span><button class="main" ${i.open} style="background:none;border:0;text-align:left;padding:0"><div class="t">${esc(i.title)}</div><div class="s">${esc(i.sub)}</div></button><button class="iconbtn" data-ndis="${esc(i.k)}" aria-label="Dismiss for today">${ic("x")}</button></div>`).join("")}</div><button class="btn ghost" id="n-all" style="margin-top:12px">Dismiss all for today</button>`:"";
-  openSheet("Today",(own||acts.length||items.length)?`<p class="small muted" style="margin-bottom:12px">${new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"})}</p>${own}${actHtml}${rem}`
+  const actHtml=acts.length?`<div class="label" style="margin:0 0 8px">Community</div><div class="list" style="margin-bottom:14px">${acts.map((a,ai)=>`<button class="row nrow nsw" data-swa="${ai}" data-ago="${a.kind==="friend"?"friends":"feed"}"><span class="ph" style="margin:0"><span class="ic">${pic(a.kind==="friend"?"people":a.kind==="comment"?"pen":"heart")}</span></span><div class="main"><div class="t">${esc(actTitle(a))}</div>${a.body?`<div class="s">${esc(a.body)}</div>`:""}</div>${ic("chev")}</button>`).join("")}</div>`:"";
+  const rem=items.length?`${acts.length?`<div class="label" style="margin:0 0 8px">Reminders</div>`:""}<div class="list">${items.map(i=>`<div class="row nrow nsw" data-swk="${esc(i.k)}"><span class="ph" style="margin:0"><span class="ic">${pic(i.icon)}</span></span><button class="main" ${i.open} style="background:none;border:0;text-align:left;padding:0"><div class="t">${esc(i.title)}</div><div class="s">${esc(i.sub)}</div></button>${i.pid?`<button class="btn nprayed${i.done?" on":""}" data-npr="${esc(i.pid)}" data-k="${esc(i.k)}">${i.done?ic("check")+"Prayed":"I prayed"}</button>`:""}<button class="iconbtn" data-ndis="${esc(i.k)}" aria-label="Dismiss for today">${ic("x")}</button></div>`).join("")}</div><button class="btn ghost" id="n-all" style="margin-top:12px">Dismiss all for today</button>`:"";
+  openSheet("Today",(own||acts.length||items.length)?`<p class="small muted" style="margin-bottom:12px">${new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"})}</p>${own}${actHtml}${rem}${acts.length||items.length?`<p class="small muted" style="margin-top:12px;text-align:center">Swipe left to clear one.</p>`:""}`
     :`<div class="empty">Nothing waiting right now. Reminders you set on prayer requests, and activity on your prayer requests, will show here.</div>`,s=>{
-    s.querySelectorAll("[data-ndis]").forEach(b=>b.onclick=()=>{dismissNotif([b.dataset.ndis]);closeSheet(true);notifSheet()});
+    s.querySelectorAll("[data-ndis]").forEach(b=>b.onclick=e=>{e.stopPropagation();const r=b.closest(".nsw");nGone(r,()=>dismissNotif([b.dataset.ndis]))});
+    s.querySelectorAll("[data-npr]").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();e.preventDefault();const p=Store.get("prayers",b.dataset.npr);if(p&&!(p.prayed||[]).includes(today()))Store.put("prayers",{...p,prayed:[...(p.prayed||[]),today()]});toast("Prayed. It's marked for today.");nGone(b.closest(".nsw"),()=>dismissNotif([b.dataset.k]))},{capture:true}));
+    nSwipe(s);
     const nf=s.querySelector("#n-fb");if(nf)nf.onclick=()=>{closeSheet(true);fbSheet(false)};const nh=s.querySelector("#n-help");if(nh)nh.onclick=()=>{closeSheet(true);helpSheet()};
     s.querySelectorAll("[data-ago]").forEach(b=>b.onclick=()=>{COM.tab=b.dataset.ago;COM.chat=null;COM.fLoaded=false;closeSheet();go("community")});
     const a=s.querySelector("#n-all");if(a)a.onclick=()=>{dismissNotif(items.map(i=>i.k));closeSheet()};
