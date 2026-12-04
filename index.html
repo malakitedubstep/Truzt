@@ -727,6 +727,8 @@ body{font-family:var(--sans);letter-spacing:0}
 mark.wm{background:none;color:var(--gold);font-weight:700;text-decoration:underline;text-underline-offset:3px}
 
 .nsw{overflow:hidden;will-change:transform}.btn.nprayed{min-height:34px;padding:6px 12px;font-size:13px;flex:0 0 auto;border-color:var(--line2);color:var(--gold)}.btn.nprayed.on{background:rgba(198,172,112,.15)}
+
+.sqbk{font:700 12px var(--sans);letter-spacing:.04em;color:var(--gold);padding:12px 4px 6px}
 </style>
 </head>
 <body>
@@ -1030,7 +1032,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v7.4-nswipe",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v7.5-searchall",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -1987,14 +1989,27 @@ function histSheet(){const r=readerState(),h=r.hist||[];
 function openRef(ref){const p=parseRef(ref);if(!p)return toast("Couldn't find that passage.");closeSheet(true);planCtx=null;goChapter(p.book,p.ch,p.v)}
 function stepCh(d){const r=readerState();let i=BOOKS.findIndex(b=>b[0]===r.book),c=r.ch+d;if(c<1){i--;if(i<0)return;c=BOOKS[i][1]}else if(c>BOOKS[i][1]){i++;if(i>=BOOKS.length)return;c=1}goChapter(BOOKS[i][0],c,null,"step")}
 function searchSheet(){
-  openSheet("Search Scripture",`<div class="field"><input type="text" id="sq" placeholder="A word, a phrase, or a reference like John 3:16" aria-label="Search" autocomplete="off"></div><div id="sres" class="list"></div>`,s=>{
+  let tm="all",lim=100,res=[],lastQ="";
+  openSheet("Search Scripture",`<div class="field"><input type="text" id="sq" placeholder="A word, a phrase, or a reference like John 3:16" aria-label="Search" autocomplete="off"></div><div id="sres"></div>`,s=>{
     let t;const inp=$("#sq"),out=$("#sres");
-    const run=()=>{const q=inp.value.trim();if(!q){out.innerHTML="";return}let html="";const p=parseRef(q);
-      if(p&&p.hasCh)html+=`<button class="row" data-open-ref="${esc(p.book+" "+p.ch+(p.v?":"+p.v:""))}"><div class="main"><div class="t">Go to ${esc(p.book)} ${p.ch}${p.v?":"+p.v:""}</div></div>${ic("chev")}</button>`;
-      if(KJV.state!=="ready"){out.innerHTML=html+`<div class="empty">The Bible text is still loading…</div>`;return}
-      if(q.length>=3){const ql=q.toLowerCase(),res=[];outer:for(const [b] of BOOKS)for(const c in KJV.ch[b])for(const [n,tx] of KJV.ch[b][c]){const pt=plainV(tx);const at=pt.toLowerCase().indexOf(ql);if(at>=0){res.push([`${b} ${c}:${n}`,pt,at]);if(res.length>=100)break outer}}
-        html+=res.length?`<p class="small muted">${res.length>=100?"First 100 matches":res.length+" match"+(res.length===1?"":"es")}</p>`+res.map(([ref,pt,at])=>`<button class="row" data-open-ref="${esc(ref)}"><div class="main"><div class="ref" style="font-size:13px">${esc(ref)}</div><div class="s" style="-webkit-line-clamp:3">${esc(pt.slice(0,at))}<mark>${esc(pt.slice(at,at+q.length))}</mark>${esc(pt.slice(at+q.length))}</div></div></button>`).join(""):(p&&p.hasCh?"":`<div class="empty">No verses contain “${esc(q)}”.</div>`)}
-      out.innerHTML=html};
+    const row=([ref,pt,at,ql])=>`<button class="row" data-open-ref="${esc(ref)}"><div class="main"><div class="ref" style="font-size:13px">${esc(ref)}</div><div class="s" style="-webkit-line-clamp:unset;display:block">${esc(pt.slice(0,at))}<mark>${esc(pt.slice(at,at+ql))}</mark>${esc(pt.slice(at+ql))}</div></div></button>`;
+    const draw=()=>{const q=inp.value.trim();if(!q){out.innerHTML="";return}let html="";const p=parseRef(q);
+      if(p&&p.hasCh)html+=`<div class="list" style="margin-bottom:10px"><button class="row" data-open-ref="${esc(p.book+" "+p.ch+(p.v?":"+p.v:""))}"><div class="main"><div class="t">Go to ${esc(p.book)} ${p.ch}${p.v?":"+p.v:""}</div></div>${ic("chev")}</button></div>`;
+      if(KJV.state!=="ready"){out.innerHTML=html+`<div class="empty">The Bible text is still loading…</div>`;loadKJV().then(()=>{if(sheetEl===s){lastQ="";run()}});return}
+      if(q.length<3){out.innerHTML=html;return}
+      const ot=res.filter(r=>r[4]<39).length,nt=res.length-ot,L=tm==="ot"?res.filter(r=>r[4]<39):tm==="nt"?res.filter(r=>r[4]>=39):res;
+      if(!res.length){out.innerHTML=html+(p&&p.hasCh?"":`<div class="empty">No verses contain “${esc(q)}”.</div>`);return}
+      html+=`<div class="segs" id="sq-t" style="margin-bottom:8px"><button class="seg ${tm==="all"?"on":""}" data-tm="all">All · ${res.length}</button><button class="seg ${tm==="ot"?"on":""}" data-tm="ot">Old · ${ot}</button><button class="seg ${tm==="nt"?"on":""}" data-tm="nt">New · ${nt}</button></div>`;
+      html+=`<p class="small muted" style="margin:0 0 8px">${tm==="ot"?"Old Testament: ":tm==="nt"?"New Testament: ":""}${L.length} verse${L.length===1?"":"s"}${L.length>lim?`, showing ${lim}`:""}</p>`;
+      let lastB="";html+=`<div class="list">`+L.slice(0,lim).map(r=>{const b=BOOKS[r[4]][0],h=b!==lastB?`<div class="sqbk">${esc(b)}</div>`:"";lastB=b;return h+row(r)}).join("")+`</div>`;
+      if(L.length>lim)html+=`<div class="two" style="margin-top:10px"><button class="btn" id="sq-more">Show ${Math.min(100,L.length-lim)} more</button><button class="btn" id="sq-all">Show all ${L.length}</button></div>`;
+      out.innerHTML=html;
+      out.querySelectorAll("[data-tm]").forEach(b=>b.onclick=()=>{tm=b.dataset.tm;lim=100;draw()});
+      const m=out.querySelector("#sq-more");if(m)m.onclick=()=>{lim+=100;draw()};const a=out.querySelector("#sq-all");if(a)a.onclick=()=>{lim=1e6;draw()}};
+    const run=()=>{const q=inp.value.trim(),ql=q.toLowerCase();
+      if(ql!==lastQ&&KJV.state==="ready"&&q.length>=3){lastQ=ql;res=[];lim=100;
+        BOOKS.forEach(([b],bi)=>{const chs=KJV.ch[b]||{};Object.keys(chs).map(Number).sort((x,y)=>x-y).forEach(c=>{for(const [n,tx] of chs[c]){const pt=plainV(tx),at=pt.toLowerCase().indexOf(ql);if(at>=0)res.push([`${b} ${c}:${n}`,pt,at,q.length,bi])}})})}
+      draw()};
     inp.addEventListener("input",()=>{clearTimeout(t);t=setTimeout(run,250)});inp.focus();
   });
 }
