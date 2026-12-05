@@ -735,6 +735,27 @@ mark.wm{background:none;color:var(--gold);font-weight:700;text-decoration:underl
 .mplace{display:inline-flex;align-items:center;gap:5px;margin:4px 0 2px;padding:3px 10px 3px 7px;border-radius:99px;background:rgba(198,172,112,.14);border:1px solid rgba(198,172,112,.35);color:var(--gold);font:700 13px/1.3 var(--sans);letter-spacing:.01em;max-width:100%}
 .mplace svg.i{width:14px;height:14px;flex:0 0 14px;stroke:var(--gold)}.mplace span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 :root[data-theme=light] .mplace{background:rgba(150,115,40,.1);color:#7a5a17;border-color:rgba(150,115,40,.35)}:root[data-theme=light] .mplace svg.i{stroke:#7a5a17}
+
+/* ===== v7.8 legibility over the photo (dark theme) ===== */
+:root[data-theme=dark] body::after{background:
+  radial-gradient(120% 60% at 80% 18%,rgba(214,150,60,.08),transparent 60%),
+  linear-gradient(180deg,rgba(9,11,14,.40) 0%,rgba(9,11,14,.70) 38%,rgba(9,11,14,.90) 100%)!important}
+:root[data-theme=dark] .panel{background:
+   radial-gradient(130% 90% at 0% 0%,rgba(198,172,112,.07),transparent 55%),
+   linear-gradient(165deg,rgba(36,40,48,.95),rgba(19,22,28,.97))!important}
+:root[data-theme=dark] .verse-card{background:
+   radial-gradient(90% 70% at 100% 0%,rgba(224,160,70,.14),transparent 62%),
+   linear-gradient(165deg,rgba(40,44,52,.95),rgba(18,21,27,.97))!important}
+:root[data-theme=dark] .row,:root[data-theme=dark] .empty,:root[data-theme=dark] details.wskey,:root[data-theme=dark] .wsv,:root[data-theme=dark] .rvv,:root[data-theme=dark] .remwhy,:root[data-theme=dark] .howtip{
+  background-color:rgba(22,25,31,.93)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+:root[data-theme=dark] .panel .row,:root[data-theme=dark] .sheet .row,:root[data-theme=dark] .panel .empty,:root[data-theme=dark] .sheet .empty{background-color:rgba(255,255,255,.035)!important;-webkit-backdrop-filter:none;backdrop-filter:none}
+:root[data-theme=dark] input[type=text],:root[data-theme=dark] input[type=search],:root[data-theme=dark] input[type=date],:root[data-theme=dark] input[type=password],:root[data-theme=dark] input[type=email],:root[data-theme=dark] input[type=tel],:root[data-theme=dark] textarea,:root[data-theme=dark] select{background:rgba(14,16,21,.94)!important;border-color:rgba(255,255,255,.14)!important}
+:root[data-theme=dark] .seg{background:rgba(22,25,31,.88)!important}
+:root[data-theme=dark] .seg.on{background:linear-gradient(180deg,rgba(74,64,40,.95),rgba(40,36,26,.95))!important}
+:root[data-theme=dark] .btn:not(.primary){background:rgba(26,29,36,.92)!important}
+:root[data-theme=dark] .top{background:rgba(9,11,14,.94)!important;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-bottom:1px solid rgba(255,255,255,.05)}
+:root[data-theme=dark] main>.muted,:root[data-theme=dark] main p.muted,:root[data-theme=dark] main .small.muted,:root[data-theme=dark] main .label,:root[data-theme=dark] .mpg summary,:root[data-theme=dark] .sqbk,:root[data-theme=dark] .wsbk summary{text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 14px rgba(0,0,0,.65)}
+:root[data-theme=dark] .mpg summary,:root[data-theme=dark] .wsbk summary{background:rgba(14,16,21,.82);border-radius:12px;padding-left:12px;padding-right:12px;margin-top:6px}
 </style>
 </head>
 <body>
@@ -1039,7 +1060,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v7.7-mplace",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v7.8-legible",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
