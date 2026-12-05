@@ -1060,7 +1060,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v7.8-legible",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v7.9-mp2list",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -1815,7 +1815,7 @@ const mSafe=u=>{u=String(u||"").trim();if(!u)return"";if(/^(https?:|mailto:|tel:
 const mPlace=t=>t?`<div class="mplace">${ic("pin")}<span>${esc(t)}</span></div>`:"";
 const mInit=n=>String(n||"?").split(/\s+/).filter(w=>/^[A-Za-z0-9]/.test(w)).slice(0,2).map(x=>x[0].toUpperCase()).join("");
 const mAv=(m,sz)=>m.photo?`<img class="mav" src="${esc(m.photo)}" alt="" style="width:${sz}px;height:${sz}px">`:`<span class="mav mav-i" style="width:${sz}px;height:${sz}px;font-size:${Math.round(sz*.36)}px">${esc(mInit(m.name))}</span>`;
-const mPrayers=id=>Store.all("prayers").filter(p=>p.missionaryId===id);
+const mPrayers=id=>{const m=Store.get("missionaries",id),mp=m&&m.mpId;return Store.all("prayers").filter(p=>p.missionaryId===id||(mp&&p.mpId===mp))};
 const mReports=id=>Store.all("mreports").filter(r=>r.mid===id).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
 async function mShrink(f,max){const u=URL.createObjectURL(f);try{const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u});const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.82)}finally{URL.revokeObjectURL(u)}}
 function mPickSet(){return Store.get("settings","mpick")||{id:"mpick",pin:null,off:0}}
@@ -1919,13 +1919,14 @@ function mpDirHtml(){
    ${MP.mine.length?`<div class="label" style="margin:10px 0 6px">Your submissions</div><div class="list" style="margin-bottom:12px">${MP.mine.map(m=>`<div class="row" style="display:flex;align-items:center;gap:10px">${mAv(m,36)}<div class="main"><div class="t">${esc(m.name)}${m.replaces?" (update)":""}</div><div class="s">${m.status==="pending"?"Waiting for approval":`Not approved${m.reason?": "+esc(m.reason):""}`}</div></div><button class="iconbtn" data-mpdel="${m.id}" aria-label="Remove">${ic("x")}</button></div>`).join("")}</div>`:""}
    ${keys.length?keys.map(k=>`<details class="mpg" ${keys.length<=6||q?"open":""}><summary><span>${esc(k)}</span><span class="small muted">${g.get(k).length}</span></summary><div class="list">${g.get(k).map(mpRow).join("")}</div></details>`).join(""):`<div class="empty">${q?"No missionaries match.":"No missionaries in the directory yet. Be the first to add one."}</div>`}
    <button class="btn primary block" data-mpnew style="margin-top:14px">${ic("plus")}Add a missionary to the directory</button>`}
-function mpSheet(id){const m=mpGet(id);if(!m)return;const mine=mpPrayers(id),have=new Set(mine.map(p=>p.description));
+function mpSheet(id){const m=mpGet(id);if(!m)return;const mine=mpPrayers(id),have=new Set(mine.map(p=>p.description)),inList=Store.all("missionaries").find(x=>x.mpId===id);
   const link=(k,label,icn)=>{const u=mSafe(m[k]);return u?`<a class="btn ${k==="give"?"gold":""}" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${icn?ic(icn):""}${label}</a>`:""};
   const btns=[link("give","Give","coin"),link("website","Website"),link("email","Email"),m.phone?`<a class="btn" href="tel:${esc(m.phone.replace(/[^\d+]/g,""))}">Call</a>`:"",link("newsletter","Newsletter"),link("social","Social")].filter(Boolean);
   const pr=(m.prayers||[]);
   openSheet(m.name,`<div style="display:flex;align-items:center;gap:14px;margin-bottom:12px">${mAv(m,76)}<div style="min-width:0">${mPlace([m.place,m.country].filter(Boolean).join(", "))}${m.org?`<div class="small muted" style="margin-top:4px">${esc(m.org)}</div>`:""}${m.church?`<div class="small muted">Sent by ${esc(m.church)}</div>`:""}${m.family?`<div class="small" style="margin-top:4px">${esc(m.family)}</div>`:""}</div></div>
    ${m.status!=="approved"?`<div class="howtip" style="margin-bottom:10px">Waiting for approval. Only you${isAdmin?" and moderators":""} can see this.</div>`:""}
    ${btns.length?`<div class="mbtns">${btns.join("")}</div>`:""}
+   ${m.status==="approved"?(inList?`<button class="btn block" id="mp-mine" style="margin-top:10px">${ic("check")}In My list · open</button>`:`<button class="btn primary block" id="mp-mine" style="margin-top:10px">${ic("plus")}Add to My list</button>`):""}
    ${m.ministry?`<p style="line-height:1.55;margin:12px 0;white-space:pre-wrap">${esc(m.ministry)}</p>`:""}
    <div class="label" style="margin-top:16px">How to pray for them</div>
    ${pr.length?`<div class="list">${pr.map((t,i)=>`<div class="row" style="display:flex;align-items:center;gap:10px"><div class="main"><div class="s" style="color:var(--ink);-webkit-line-clamp:unset;display:block">${esc(t)}</div></div>${have.has(t)?`<span class="chip gold">In my prayers</span>`:`<button class="btn" data-mpadd="${i}" style="min-height:34px;padding:6px 12px;font-size:13px">${ic("plus")}Add</button>`}</div>`).join("")}</div>
@@ -1933,6 +1934,9 @@ function mpSheet(id){const m=mpGet(id);if(!m)return;const mine=mpPrayers(id),hav
    ${mine.length?`<p class="small muted" style="margin-top:8px">${mine.length} request${mine.length===1?"":"s"} for them on your prayer list.</p>`:""}
    <div class="two" style="margin-top:18px"><button class="btn" id="mp-sug">${isAdmin?"Edit":"Suggest an update"}</button>${isAdmin?`<button class="btn danger" id="mp-del">Remove</button>`:`<span></span>`}</div>`,s=>{
     const add=t=>{if(mpPrayers(id).some(p=>p.description===t))return 0;Store.put("prayers",{id:uid(),createdAt:today(),status:"active",updates:[],title:t.length>70?t.slice(0,67).replace(/\s+\S*$/,"")+"…":t,description:t,category:"Missionaries",people:m.name,mpId:id,focus:null,ongoing:false,level:0});return 1};
+    const mm=s.querySelector("#mp-mine");if(mm)mm.onclick=()=>{if(inList){mSheet(inList.id);return}
+      const o={id:uid(),createdAt:today(),mpId:id,name:m.name,field:[m.place,m.country].filter(Boolean).join(", "),org:m.org||"",church:m.church||"",ministry:m.ministry||"",family:m.family||"",give:m.give||"",website:m.website||"",newsletter:m.newsletter||"",social:m.social||"",email:m.email||"",phone:m.phone||"",mail:"",notes:"",photo:m.photo||null};
+      Store.put("missionaries",o);mpPrayers(id).forEach(p=>Store.put("prayers",{...p,missionaryId:o.id}));toast(`${m.name} added to My list`);mSheet(o.id)};
     s.querySelectorAll("[data-mpadd]").forEach(b=>b.onclick=()=>{add(pr[+b.dataset.mpadd]);toast("Added to your prayer list");mpSheet(id)});
     const a=s.querySelector("#mp-all");if(a)a.onclick=()=>{const n=pr.reduce((x,t)=>x+add(t),0);toast(`${n} added to your prayer list`);mpSheet(id)};
     const o=s.querySelector("#mp-one");if(o)o.onclick=()=>{add(`Pray for ${m.name}${m.country?" in "+m.country:""}`);toast("Added to your prayer list");mpSheet(id)};
@@ -2006,8 +2010,9 @@ function mSheet(id){
    <button class="btn block" id="ms-rep" style="margin-top:10px">${ic("plus")}Add a report</button>
    ${m.mail||m.email||m.phone?`<div class="label" style="margin-top:18px">Contact</div><p class="small" style="line-height:1.6;white-space:pre-wrap;margin:0">${esc([m.email,m.phone,m.mail].filter(Boolean).join("\n"))}</p>`:""}
    ${m.notes?`<div class="label" style="margin-top:16px">My notes</div><p class="small" style="white-space:pre-wrap;line-height:1.55;margin:0">${esc(m.notes)}</p>`:""}
-   <button class="btn block" id="ms-ed" style="margin-top:18px">Edit details</button><button class="btn block" id="ms-share" style="margin-top:8px">${ic("people")}Share to the public directory</button>`,s=>{
-    s.querySelector("#ms-share").onclick=()=>{if(!(Store.mode==="supabase"&&Store.sb))return toast("Sign in first.");const act=mPrayers(id).filter(p=>p.status!=="answered").map(p=>p.description||p.title);mpEditSheet({...m,country:m.country||m.field||"",place:"",prayers:act},null)};
+   <button class="btn block" id="ms-ed" style="margin-top:18px">Edit details</button>${m.mpId?`<button class="btn block" id="ms-dir" style="margin-top:8px">${ic("people")}See their directory profile</button>`:`<button class="btn block" id="ms-share" style="margin-top:8px">${ic("people")}Share to the public directory</button>`}`,s=>{
+    const dr=s.querySelector("#ms-dir");if(dr)dr.onclick=()=>{if(mpGet(m.mpId))mpSheet(m.mpId);else{toast("Loading the directory…");mpLoad(true).then(()=>mpGet(m.mpId)?mpSheet(m.mpId):toast("That profile is no longer in the directory."))}};
+    const sh=s.querySelector("#ms-share");if(sh)sh.onclick=()=>{if(!(Store.mode==="supabase"&&Store.sb))return toast("Sign in first.");const act=mPrayers(id).filter(p=>p.status!=="answered").map(p=>p.description||p.title);mpEditSheet({...m,country:m.country||m.field||"",place:"",prayers:act},null)};
     s.querySelector("#ms-ed").onclick=()=>mEditSheet(id);
     s.querySelector("#ms-pp").onclick=()=>mPasteSheet(id);
     s.querySelector("#ms-rep").onclick=()=>mReportSheet(id);
