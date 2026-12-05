@@ -731,6 +731,10 @@ mark.wm{background:none;color:var(--gold);font-weight:700;text-decoration:underl
 .sqbk{font:700 12px var(--sans);letter-spacing:.04em;color:var(--gold);padding:12px 4px 6px}
 
 .mpg{border-bottom:1px solid var(--line);margin-bottom:4px}.mpg summary{display:flex;justify-content:space-between;align-items:center;padding:12px 2px;cursor:pointer;list-style:none;font:700 15px var(--sans);color:var(--gold)}.mpg summary::-webkit-details-marker{display:none}.mpg .list{margin-bottom:10px}
+
+.mplace{display:inline-flex;align-items:center;gap:5px;margin:4px 0 2px;padding:3px 10px 3px 7px;border-radius:99px;background:rgba(198,172,112,.14);border:1px solid rgba(198,172,112,.35);color:var(--gold);font:700 13px/1.3 var(--sans);letter-spacing:.01em;max-width:100%}
+.mplace svg.i{width:14px;height:14px;flex:0 0 14px;stroke:var(--gold)}.mplace span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root[data-theme=light] .mplace{background:rgba(150,115,40,.1);color:#7a5a17;border-color:rgba(150,115,40,.35)}:root[data-theme=light] .mplace svg.i{stroke:#7a5a17}
 </style>
 </head>
 <body>
@@ -788,6 +792,7 @@ mark.wm{background:none;color:var(--gold);font-weight:700;text-decoration:underl
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-6.1-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 14.9 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.3"/></symbol>
   <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 7h4c4 0 6 10 10 10h4M3 17h4c1.6 0 2.8-1.5 3.8-3.4M14 9.5c.9-1.4 1.9-2.5 3-2.5h4M18 4l3 3-3 3M18 14l3 3-3 3"/></symbol>
 </svg>
 
@@ -1034,7 +1039,7 @@ function feedbackSheet(){
     sh.querySelectorAll("#fb-c [data-c]").forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll("#fb-c .seg").forEach(x=>x.classList.toggle("on",x===b))});
     $("#fb-go").onclick=async()=>{const message=$("#fb-t").value.trim();if(!message){$("#fb-m").textContent="Write a few words first.";return}
       const b=$("#fb-go");b.disabled=true;b.textContent="Sending…";
-      const row={category:cat,message,screen:route,app_version:"v7.6-mpdir",device:(navigator.userAgent||"").slice(0,140)};
+      const row={category:cat,message,screen:route,app_version:"v7.7-mplace",device:(navigator.userAgent||"").slice(0,140)};
       try{
         if(Store.mode==="supabase"&&Store.sb){const {error}=await Store.sb.from("feedback").insert({...row,username:Store.account.username});if(error)throw error}
         else Store.put("feedback",{id:uid(),...row,createdAt:new Date().toISOString(),sent:false});
@@ -1786,6 +1791,7 @@ function howList(){return `<p class="muted small" style="margin:0 0 12px;line-he
 
 /* ---------- Missionaries ---------- */
 const mSafe=u=>{u=String(u||"").trim();if(!u)return"";if(/^(https?:|mailto:|tel:)/i.test(u))return u;if(/^[\w.+-]+@[\w-]+\.[\w.]+$/.test(u))return"mailto:"+u;if(/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(u))return"https://"+u;return""};
+const mPlace=t=>t?`<div class="mplace">${ic("pin")}<span>${esc(t)}</span></div>`:"";
 const mInit=n=>String(n||"?").split(/\s+/).filter(w=>/^[A-Za-z0-9]/.test(w)).slice(0,2).map(x=>x[0].toUpperCase()).join("");
 const mAv=(m,sz)=>m.photo?`<img class="mav" src="${esc(m.photo)}" alt="" style="width:${sz}px;height:${sz}px">`:`<span class="mav mav-i" style="width:${sz}px;height:${sz}px;font-size:${Math.round(sz*.36)}px">${esc(mInit(m.name))}</span>`;
 const mPrayers=id=>Store.all("prayers").filter(p=>p.missionaryId===id);
@@ -1802,7 +1808,7 @@ function homeMissionary(){
   const open=(m.pub?mpPrayers(m.id):mPrayers(m.id)).filter(p=>p.status!=="answered");const req=open.length?open[(dayIndex()+(st.off||0))%open.length]:null;
   return `<section class="panel" aria-labelledby="h-m">
     <div class="ph"><span class="ic">${pic("compass")}</span><div class="grow"><h2 id="h-m">Pray for a missionary</h2><div class="label">${st.pin&&getM(st.pin)?"Your chosen missionary":"A different one each day"}</div></div>${L.length>1?`<button class="iconbtn" data-act="mShuffle" aria-label="Show another missionary">${ic("shuffle")}</button>`:""}</div>
-    <button class="row" ${m.pub?"data-mpopen":"data-mopen"}="${m.id}" style="align-items:center">${mAv(m,54)}<div class="main"><div class="t">${esc(m.name)}</div><div class="s">${esc([m.field,m.org].filter(Boolean).join(" · "))}</div></div>${ic("chev")}</button>
+    <button class="row" ${m.pub?"data-mpopen":"data-mopen"}="${m.id}" style="align-items:center">${mAv(m,54)}<div class="main"><div class="t">${esc(m.name)}</div>${mPlace(m.field)}</div>${ic("chev")}</button>
     ${req?`<button class="row" data-prayer="${esc(req.id)}" style="margin-top:8px"><div class="main"><div class="small muted">Pray today</div><div class="t" style="font-weight:500">${esc(req.description||req.title)}</div></div></button>`:`<p class="small muted" style="margin:10px 0 0">No open requests saved for them. Ask how you can pray, or paste their latest letter.</p>`}
     <div class="actions">${req?`<button class="btn primary" data-act="mPrayed" data-pid="${esc(req.id)}">${ic("flame")}I prayed</button>`:""}<button class="btn" data-act="mChoose">${ic("check")}Choose</button><button class="btn" data-go="missions">All missionaries ${ic("chev")}</button></div>
   </section>`}
@@ -1878,7 +1884,7 @@ async function mpLoad(force){if(!(Store.mode==="supabase"&&Store.sb)){MP.err="si
   MP.loaded=true;MP.busy=false;if(route==="missions"&&!sheetEl)render()}
 const mpGet=id=>MP.rows.find(r=>r.id===id)||MP.mine.find(r=>r.id===id)||MP.pend.find(r=>r.id===id);
 const mpPrayers=id=>Store.all("prayers").filter(p=>p.mpId===id);
-function mpRow(m){const n=mpPrayers(m.id).filter(p=>p.status!=="answered").length;return `<button class="row" data-mpopen="${m.id}">${mAv(m,44)}<div class="main"><div class="t">${esc(m.name)}</div><div class="s">${esc([m.place,m.org].filter(Boolean).join(" · ")||m.country)}</div>${n?`<div class="small" style="color:var(--gold)">${n} in my prayers</div>`:""}</div>${ic("chev")}</button>`}
+function mpRow(m){const n=mpPrayers(m.id).filter(p=>p.status!=="answered").length;return `<button class="row" data-mpopen="${m.id}">${mAv(m,44)}<div class="main"><div class="t">${esc(m.name)}</div>${mPlace([m.place,m.country].filter(Boolean).join(", "))}${m.org?`<div class="s">${esc(m.org)}</div>`:""}${n?`<div class="small" style="color:var(--gold)">${n} in my prayers</div>`:""}</div>${ic("chev")}</button>`}
 function mpDirHtml(){
   if(!MP.loaded){mpLoad();return `<p class="muted">Loading the directory…</p>`}
   if(MP.err==="signin")return `<div class="empty">Sign in to see the missionary directory.</div>`;
@@ -1896,7 +1902,7 @@ function mpSheet(id){const m=mpGet(id);if(!m)return;const mine=mpPrayers(id),hav
   const link=(k,label,icn)=>{const u=mSafe(m[k]);return u?`<a class="btn ${k==="give"?"gold":""}" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${icn?ic(icn):""}${label}</a>`:""};
   const btns=[link("give","Give","coin"),link("website","Website"),link("email","Email"),m.phone?`<a class="btn" href="tel:${esc(m.phone.replace(/[^\d+]/g,""))}">Call</a>`:"",link("newsletter","Newsletter"),link("social","Social")].filter(Boolean);
   const pr=(m.prayers||[]);
-  openSheet(m.name,`<div style="display:flex;align-items:center;gap:14px;margin-bottom:12px">${mAv(m,76)}<div style="min-width:0"><div class="t" style="font-weight:600">${esc([m.place,m.country].filter(Boolean).join(", "))}</div>${m.org?`<div class="small muted">${esc(m.org)}</div>`:""}${m.church?`<div class="small muted">Sent by ${esc(m.church)}</div>`:""}${m.family?`<div class="small" style="margin-top:4px">${esc(m.family)}</div>`:""}</div></div>
+  openSheet(m.name,`<div style="display:flex;align-items:center;gap:14px;margin-bottom:12px">${mAv(m,76)}<div style="min-width:0">${mPlace([m.place,m.country].filter(Boolean).join(", "))}${m.org?`<div class="small muted" style="margin-top:4px">${esc(m.org)}</div>`:""}${m.church?`<div class="small muted">Sent by ${esc(m.church)}</div>`:""}${m.family?`<div class="small" style="margin-top:4px">${esc(m.family)}</div>`:""}</div></div>
    ${m.status!=="approved"?`<div class="howtip" style="margin-bottom:10px">Waiting for approval. Only you${isAdmin?" and moderators":""} can see this.</div>`:""}
    ${btns.length?`<div class="mbtns">${btns.join("")}</div>`:""}
    ${m.ministry?`<p style="line-height:1.55;margin:12px 0;white-space:pre-wrap">${esc(m.ministry)}</p>`:""}
@@ -1942,7 +1948,7 @@ function viewMissions(){
   if(mTab==="trips")return band("mountains","Missions","“Go ye therefore, and teach all nations…”","","Matthew 28:19")+segs+tripsHtml();
   return band("mountains","Missions","“How shall they preach, except they be sent?”","","Romans 10:15")+segs+`
   <p class="muted small" style="margin:0 0 12px;line-height:1.5">Your private list. Only you see these. Keep the missionaries you support in one place: their updates, prayer requests, and how to give and stay in touch. Their prayer requests also appear in Prayer under Missionaries.</p>
-  ${L.length?`<div class="list">${L.map(m=>{const open=mPrayers(m.id).filter(p=>p.status!=="answered").length,last=mReports(m.id)[0];return `<button class="row" data-mopen="${m.id}">${mAv(m,46)}<div class="main"><div class="t">${esc(m.name)}</div><div class="s">${esc([m.field,m.org].filter(Boolean).join(" · "))}</div><div class="small muted">${open} prayer request${open===1?"":"s"}${last?` · last update ${fmt(last.date)}`:""}</div></div>${ic("chev")}</button>`}).join("")}</div>`:`<div class="empty">Add a missionary you pray for or support. You can paste their prayer letter, save their reports, and keep their giving link handy.</div>`}
+  ${L.length?`<div class="list">${L.map(m=>{const open=mPrayers(m.id).filter(p=>p.status!=="answered").length,last=mReports(m.id)[0];return `<button class="row" data-mopen="${m.id}">${mAv(m,46)}<div class="main"><div class="t">${esc(m.name)}</div>${mPlace(m.field)}${m.org?`<div class="s">${esc(m.org)}</div>`:""}<div class="small muted">${open} prayer request${open===1?"":"s"}${last?` · last update ${fmt(last.date)}`:""}</div></div>${ic("chev")}</button>`}).join("")}</div>`:`<div class="empty">Add a missionary you pray for or support. You can paste their prayer letter, save their reports, and keep their giving link handy.</div>`}
   <button class="btn primary block" data-mnew style="margin-top:14px">${ic("plus")}Add a missionary</button>`}
 const MFIELDS=[["name","Name","text","e.g. The Smith family"],["field","Where they serve","text","Country or region"],["org","Mission agency or organization","text",""],["church","Sending church","text",""],["ministry","Their ministry","area","What they do and who they reach"],["family","Family","text","Spouse and children's names"],["give","Giving link","url","https://"],["website","Website","url","https://"],["newsletter","Newsletter sign-up link","url","https://"],["social","Social media link","url","https://"],["email","Email","email",""],["phone","Phone or WhatsApp","tel",""],["mail","Mailing address","area","For letters and care packages"],["notes","My notes","area","Birthdays, needs, how you met"]];
 function mEditSheet(id){
@@ -1967,7 +1973,7 @@ function mSheet(id){
   const tel=m.phone?`<a class="btn" href="tel:${esc(m.phone.replace(/[^\d+]/g,""))}">Call</a>`:"";
   const wa=m.phone&&/\d{8,}/.test(m.phone.replace(/\D/g,""))?`<a class="btn" href="https://wa.me/${esc(m.phone.replace(/\D/g,""))}" target="_blank" rel="noopener noreferrer">WhatsApp</a>`:"";
   const btns=[link("give","Give","coin"),link("website","Website"),link("email","Email"),tel,wa,link("newsletter","Newsletter"),link("social","Social")].filter(Boolean);
-  openSheet(m.name,`<div style="display:flex;align-items:center;gap:14px;margin-bottom:12px">${mAv(m,76)}<div style="min-width:0"><div class="small muted">${esc([m.field,m.org].filter(Boolean).join(" · "))}</div>${m.church?`<div class="small muted">Sent by ${esc(m.church)}</div>`:""}${m.family?`<div class="small" style="margin-top:4px">${esc(m.family)}</div>`:""}</div></div>
+  openSheet(m.name,`<div style="display:flex;align-items:center;gap:14px;margin-bottom:12px">${mAv(m,76)}<div style="min-width:0">${mPlace(m.field)}${m.org?`<div class="small muted" style="margin-top:4px">${esc(m.org)}</div>`:""}${m.church?`<div class="small muted">Sent by ${esc(m.church)}</div>`:""}${m.family?`<div class="small" style="margin-top:4px">${esc(m.family)}</div>`:""}</div></div>
    ${btns.length?`<div class="mbtns">${btns.join("")}</div>`:""}
    ${m.ministry?`<p style="line-height:1.55;margin:12px 0">${esc(m.ministry)}</p>`:""}
    <div class="label" style="margin-top:16px">Prayer requests</div>
